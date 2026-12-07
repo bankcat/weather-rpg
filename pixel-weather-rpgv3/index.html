@@ -1,0 +1,4624 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="screen-orientation" content="landscape" />
+  <meta name="x5-orientation" content="landscape" />
+  <meta name="theme-color" content="#0b1021" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="Weather RPG" />
+  <title>Pixel Weather &amp; PM2.5 RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --rpg-bg: rgba(16, 21, 38, 0.84);
+  --rpg-bg-hover: rgba(24, 32, 58, 0.94);
+  --rpg-border: #f3e5b5;
+  --rpg-border-dim: #6e7b9e;
+  --rpg-shadow: #090c17;
+  --rpg-accent: #ffbe4f;
+  --rpg-text: #fdf7e3;
+  --rpg-muted: #c2cbe3;
+  --pixel-font: 'Press Start 2P', 'Silkscreen', monospace;
+  --thai-font: 'Noto Sans Thai', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1021;
+  font-family: var(--thai-font);
+  color: var(--rpg-text);
+}
+
+.app-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app-root.is-forced-landscape {
+  position: fixed;
+  top: 0;
+  left: 100vw;
+  width: 100vh;
+  height: 100vw;
+  transform: rotate(90deg);
+  transform-origin: top left;
+}
+
+#world-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* =========================================================
+   Speech Bubbles (Mouth-Tracking Pixel RPG Bubbles)
+   ========================================================= */
+.bubble-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 15;
+  overflow: hidden;
+}
+
+.speech-bubble {
+  position: absolute;
+  width: max-content;
+  max-width: 230px;
+  padding: 6px 10px;
+  background: #fffdf4;
+  color: #1f2438;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  border: 3px solid #1f2438;
+  box-shadow:
+    0 3px 0 #1f2438,
+    3px 0 0 rgba(0, 0, 0, 0.25);
+  border-radius: 2px;
+  transform: translate(-50%, -100%);
+  transition: opacity 0.22s ease;
+  white-space: normal;
+}
+
+.speech-bubble.is-hidden {
+  opacity: 0;
+}
+
+.speech-bubble--shiba {
+  background: #fff9ea;
+}
+
+.speech-bubble--cat {
+  background: #fff4ec;
+}
+
+.speech-tail {
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid #1f2438;
+  transform: translateX(-50%);
+}
+
+.speech-tail::after {
+  content: '';
+  position: absolute;
+  top: -11px;
+  left: -4px;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 7px solid #fffdf4;
+}
+
+.speech-bubble--shiba .speech-tail::after {
+  border-top-color: #fff9ea;
+}
+
+.speech-bubble--cat .speech-tail::after {
+  border-top-color: #fff4ec;
+}
+
+/* =========================================================
+   Top-Left Floating Scene Controls (No Full HUD Bar)
+   ========================================================= */
+.scene-controls-wrap {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 30;
+  max-width: calc(100vw - 245px);
+}
+
+.scene-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.scene-controls.is-hidden,
+.is-hidden {
+  display: none !important;
+}
+
+.rpg-btn {
+  appearance: none;
+  cursor: pointer;
+  background: var(--rpg-bg);
+  color: var(--rpg-text);
+  font-family: var(--thai-font);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 7px 10px;
+  border: 2px solid var(--rpg-border-dim);
+  box-shadow:
+    inset 0 -2px 0 rgba(0, 0, 0, 0.35),
+    0 3px 0 var(--rpg-shadow);
+  border-radius: 2px;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.rpg-btn:hover {
+  background: var(--rpg-bg-hover);
+  border-color: var(--rpg-border);
+}
+
+.rpg-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--rpg-shadow);
+}
+
+.rpg-btn.is-active {
+  background: rgba(38, 52, 92, 0.94);
+  border-color: var(--rpg-accent);
+  color: var(--rpg-accent);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 190, 79, 0.25),
+    0 3px 0 var(--rpg-shadow);
+}
+
+.rpg-btn--action {
+  border-color: #7ab8d8;
+  color: #bce8ff;
+}
+
+.rpg-btn--install {
+  border-color: #57e389;
+  color: #a9ffd0;
+}
+
+.rpg-btn--close {
+  padding: 7px 9px;
+  color: #ff9c9c;
+  border-color: #a65e65;
+}
+
+.rpg-btn--show {
+  border-color: var(--rpg-border);
+  background: var(--rpg-bg);
+}
+
+/* =========================================================
+   Top-Right Time, Date, Weather & PM2.5 Info
+   ========================================================= */
+.top-right-info {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 25;
+  text-align: right;
+  background: rgba(13, 18, 34, 0.72);
+  border: 2px solid rgba(243, 229, 181, 0.72);
+  box-shadow:
+    inset 0 0 0 2px rgba(10, 14, 28, 0.7),
+    0 4px 0 rgba(9, 12, 23, 0.8);
+  padding: 10px 14px 11px;
+  border-radius: 2px;
+  min-width: 185px;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* collapsed: only the clock stays visible; tap again to expand */
+.top-right-info.is-collapsed {
+  min-width: 0;
+  padding: 7px 11px 8px;
+}
+.top-right-info.is-collapsed > :not(.clock-time) {
+  display: none !important;
+}
+.clock-time::after {
+  content: ' \25BE';
+  font-size: 0.5em;
+  color: var(--rpg-accent);
+  vertical-align: middle;
+}
+.top-right-info:not(.is-collapsed) .clock-time::after {
+  content: ' \25B4';
+}
+
+.clock-time {
+  font-family: var(--pixel-font);
+  font-size: 24px;
+  line-height: 1.1;
+  letter-spacing: 1px;
+  color: #fff6d6;
+  text-shadow: 2px 2px 0 #090c17;
+}
+
+.clock-date {
+  font-family: 'Silkscreen', var(--pixel-font);
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--rpg-accent);
+  margin-top: 4px;
+  margin-bottom: 6px;
+  text-shadow: 1px 1px 0 #090c17;
+}
+
+.info-line {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--rpg-text);
+  text-shadow: 1px 1px 0 #090c17;
+}
+
+.info-line--muted {
+  color: var(--rpg-muted);
+  font-size: 12px;
+}
+
+.info-line--scene {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #d7e4ff;
+}
+
+.dot {
+  opacity: 0.65;
+  margin: 0 3px;
+}
+
+.pm25-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 3px 8px;
+  background: rgba(9, 12, 23, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pm25-dot {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  background: #57e389;
+  box-shadow: 0 0 0 1px #090c17;
+}
+
+.pm25-badge.is-good .pm25-dot { background: #4ce388; }
+.pm25-badge.is-good { color: #9effc2; border-color: rgba(76, 227, 136, 0.45); }
+
+.pm25-badge.is-moderate .pm25-dot { background: #ffd447; }
+.pm25-badge.is-moderate { color: #ffe999; border-color: rgba(255, 212, 71, 0.45); }
+
+.pm25-badge.is-sensitive .pm25-dot { background: #ff9442; }
+.pm25-badge.is-sensitive { color: #ffc394; border-color: rgba(255, 148, 66, 0.5); }
+
+.pm25-badge.is-unhealthy .pm25-dot { background: #ff4f5e; }
+.pm25-badge.is-unhealthy { color: #ffb3ba; border-color: rgba(255, 79, 94, 0.55); }
+
+@media (max-width: 680px) {
+  .scene-controls-wrap {
+    max-width: calc(100vw - 185px);
+  }
+  .rpg-btn {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .top-right-info {
+    padding: 8px 10px;
+    min-width: 150px;
+  }
+  .clock-time {
+    font-size: 19px;
+  }
+  .speech-bubble {
+    font-size: 11.5px;
+    padding: 5px 8px;
+    max-width: 170px;
+  }
+}
+
+/* ===== v2 additions: dvh, location tap, toast, start hint ===== */
+@supports (height: 100dvh) {
+  .app-root { height: 100dvh; }
+  .app-root.is-forced-landscape { width: 100dvh; }
+}
+#location-line {
+  pointer-events: auto;
+  cursor: pointer;
+  max-width: 230px;
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pm-source {
+  font-size: 10.5px;
+  margin-top: 4px;
+  max-width: 230px;
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.version-tag {
+  position: absolute;
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  bottom: calc(5px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  font-family: 'Silkscreen', var(--pixel-font);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #fff6d6;
+  opacity: 0.8;
+  text-shadow: 1px 1px 0 #090c17, -1px 0 0 #090c17, 0 -1px 0 #090c17;
+  pointer-events: none;
+}
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: min(86%, 460px);
+  padding: 9px 14px;
+  background: rgba(16, 21, 38, 0.95);
+  color: var(--rpg-text);
+  border: 2px solid var(--rpg-accent);
+  box-shadow: 0 4px 0 var(--rpg-shadow);
+  border-radius: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+}
+.start-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 40;
+  padding: 7px 12px;
+  background: rgba(16, 21, 38, 0.88);
+  color: var(--rpg-accent);
+  border: 2px solid var(--rpg-border);
+  box-shadow: 0 3px 0 var(--rpg-shadow);
+  border-radius: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  pointer-events: none;
+  animation: hint-bob 1.4s ease-in-out infinite;
+}
+@keyframes hint-bob {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-3px); }
+}
+
+</style>
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- Full-screen Pixel Art Canvas -->
+    <canvas id="world-canvas" aria-label="Pixel Art Weather RPG World"></canvas>
+
+    <!-- Speech Bubbles tracking Shiba and Cat mouths directly -->
+    <div id="bubble-layer" class="bubble-layer" aria-hidden="true">
+      <div id="shiba-bubble" class="speech-bubble speech-bubble--shiba is-hidden">
+        <span class="speech-text"></span>
+        <span class="speech-tail"></span>
+      </div>
+      <div id="cat-bubble" class="speech-bubble speech-bubble--cat is-hidden">
+        <span class="speech-text"></span>
+        <span class="speech-tail"></span>
+      </div>
+    </div>
+
+    <!-- Top-Left Floating Scene Controls (Collapsible, NO full HUD bar) -->
+    <div id="scene-controls-wrap" class="scene-controls-wrap">
+      <div id="scene-controls" class="scene-controls" role="toolbar" aria-label="เลือกฉากและรีเฟรช">
+        <button type="button" class="rpg-btn is-active" data-mode="auto" id="btn-auto" title="สุ่มเปลี่ยนฉากอัตโนมัติวันละ 1 ฉาก">🎲 AUTO</button>
+        <button type="button" class="rpg-btn" data-scene="countryside">ทุ่งนา</button>
+        <button type="button" class="rpg-btn" data-scene="city">ในเมือง</button>
+        <button type="button" class="rpg-btn" data-scene="beach">ทะเล</button>
+        <button type="button" class="rpg-btn" data-scene="mountain">ภูเขา</button>
+        <button type="button" class="rpg-btn" data-scene="seven">เซเว่น</button>
+        <button type="button" class="rpg-btn rpg-btn--action" id="btn-refresh" title="รีเซ็ตตำแหน่งตัวละครและอัปเดตสภาพอากาศ">🔄 พรีวิวใหม่</button>
+        <button type="button" class="rpg-btn rpg-btn--action" id="btn-fullscreen" title="เปิดเต็มหน้าจอแนวนอน">⛶ เต็มจอ</button>
+        <button type="button" class="rpg-btn rpg-btn--install is-hidden" id="btn-install" title="ติดตั้งลงหน้าจอหลัก">📲 ติดตั้ง</button>
+        <button type="button" class="rpg-btn rpg-btn--close" id="btn-hide-controls" title="ซ่อนแถบเลือกฉาก">✕</button>
+      </div>
+      <button type="button" class="rpg-btn rpg-btn--show is-hidden" id="btn-show-controls" title="แสดงแถบเลือกฉาก">🖼️ ดูฉาก</button>
+    </div>
+
+    <!-- Top-Right Time, Date, Weather, Location, Scene & PM2.5 Info -->
+    <aside id="top-right-info" class="top-right-info" aria-label="ข้อมูลเวลาและสภาพอากาศ">
+      <div id="clock-time" class="clock-time">--:--</div>
+      <div id="clock-date" class="clock-date">--- - ---</div>
+      <div id="weather-line" class="info-line">
+        <span id="weather-temp">--°C</span>
+        <span class="dot">·</span>
+        <span id="weather-desc">กำลังโหลด...</span>
+      </div>
+      <div id="location-line" class="info-line info-line--muted" title="แตะเพื่อหาตำแหน่งใหม่">📍 กำลังหาตำแหน่ง...</div>
+      <div id="scene-pm-line" class="info-line info-line--scene">
+        <span id="scene-label">ทุ่งนาชนบท</span>
+        <span class="dot">·</span>
+        <span id="phase-label">กลางวัน</span>
+      </div>
+      <div id="pm25-badge" class="pm25-badge">
+        <span class="pm25-dot"></span>
+        <span id="pm25-text">PM2.5: -- µg/m³</span>
+      </div>
+      <div id="pm25-source" class="info-line info-line--muted pm-source"></div>
+    </aside>
+
+    <div id="version-tag" class="version-tag" aria-hidden="true">v3.3</div>
+    <div id="start-hint" class="start-hint is-hidden">👆 แตะหน้าจอ 1 ครั้ง เพื่อเต็มจอแนวนอน</div>
+    <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+(function() {
+// === weather.js ===
+const FALLBACK_COORDS = {
+  lat: 14.4745,
+  lon: 100.1177,
+  name: 'สุพรรณบุรี',
+};
+
+function classifyPm25(pm) {
+  if (pm == null || Number.isNaN(pm)) {
+    return { key: 'unknown', label: 'กำลังวัดผล', badgeClass: 'is-good' };
+  }
+  if (pm <= 15) {
+    return { key: 'good', label: 'อากาศดีมาก', badgeClass: 'is-good' };
+  }
+  if (pm <= 37.5) {
+    return { key: 'moderate', label: 'ปานกลาง', badgeClass: 'is-moderate' };
+  }
+  if (pm <= 75) {
+    return { key: 'sensitive', label: 'เริ่มมีผลต่อสุขภาพ', badgeClass: 'is-sensitive' };
+  }
+  return { key: 'unhealthy', label: 'มีผลกระทบสูง', badgeClass: 'is-unhealthy' };
+}
+
+function interpretWeatherCode(code, cloudCover = 0, windSpeed = 0) {
+  let condition = 'clear';
+  let label = 'ท้องฟ้าแจ่มใส';
+
+  if (code === 0) {
+    condition = 'clear';
+    label = 'แดดจ้า / ฟ้าโปร่ง';
+  } else if (code === 1 || code === 2) {
+    condition = 'clear';
+    label = 'มีเมฆบางส่วน';
+  } else if (code === 3) {
+    condition = 'cloudy';
+    label = 'มีเมฆมาก';
+  } else if (code === 45 || code === 48) {
+    condition = 'fog';
+    label = 'มีหมอก';
+  } else if (
+    (code >= 51 && code <= 67) ||
+    (code >= 80 && code <= 82)
+  ) {
+    condition = 'rain';
+    label = code >= 63 || code >= 81 ? 'ฝนตกหนัก' : 'ฝนตก';
+  } else if (code >= 71 && code <= 77) {
+    condition = 'cloudy';
+    label = 'อากาศหนาวมีเมฆ';
+  } else if (code >= 95 && code <= 99) {
+    condition = 'thunderstorm';
+    label = 'พายุฝนฟ้าคะนอง';
+  } else if (cloudCover >= 70) {
+    condition = 'cloudy';
+    label = 'มีเมฆมาก';
+  }
+
+  const windy = windSpeed >= 18;
+  if (windy && condition === 'clear') {
+    label = 'ฟ้าโปร่ง ลมแรง';
+  } else if (windy && condition === 'cloudy') {
+    label = 'เมฆมาก ลมแรง';
+  }
+
+  return {
+    condition,
+    windy,
+    label,
+  };
+}
+
+const LOCATION_CACHE_KEY = 'pwrpg.lastLocation.v2';
+const GEOCODE_CACHE = new Map();
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+function readCachedLocation() {
+  try {
+    const raw = localStorage.getItem(LOCATION_CACHE_KEY);
+    if (!raw) return null;
+    const o = JSON.parse(raw);
+    if (typeof o.lat === 'number' && typeof o.lon === 'number') return o;
+  } catch {
+    // storage unavailable
+  }
+  return null;
+}
+
+function writeCachedLocation(lat, lon, name) {
+  try {
+    localStorage.setItem(LOCATION_CACHE_KEY, JSON.stringify({ lat, lon, name: name || null, t: Date.now() }));
+  } catch {
+    // storage unavailable
+  }
+}
+
+function geoRequest(options) {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject({ code: 0, message: 'unsupported' });
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(resolve, reject, options);
+  });
+}
+
+// Real device location only. Resolves { coords } or { error }.
+// 1) quick network/wifi fix  2) fall back to high-accuracy GPS. Never returns a stale default.
+async function acquireGeolocation(force) {
+  const attempts = [
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: force ? 0 : 60000 },
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+  ];
+  let lastError = null;
+  for (const opt of attempts) {
+    try {
+      const pos = await geoRequest(opt);
+      return {
+        coords: {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          source: 'gps',
+          name: null,
+          isFallback: false,
+          note: '',
+        },
+      };
+    } catch (err) {
+      lastError = err || { code: 0 };
+      if (lastError.code === 1) break; // permission denied: no point retrying
+    }
+  }
+  return { error: lastError };
+}
+
+async function ipGeolocation() {
+  const providers = [
+    async (signal) => {
+      const r = await fetch('https://ipwho.is/', { signal });
+      const j = await r.json();
+      if (j && j.success !== false && typeof j.latitude === 'number') return { lat: j.latitude, lon: j.longitude };
+      throw new Error('ipwho failed');
+    },
+    async (signal) => {
+      const r = await fetch('https://get.geojs.io/v1/ip/geo.json', { signal });
+      const j = await r.json();
+      const lat = parseFloat(j.latitude);
+      const lon = parseFloat(j.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) return { lat, lon };
+      throw new Error('geojs failed');
+    },
+  ];
+  for (const p of providers) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4500);
+    try {
+      const res = await p(ctrl.signal);
+      clearTimeout(timer);
+      return res;
+    } catch {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+// Fallback order: last known good location -> IP-based (approximate) -> default province.
+async function getFallbackCoords() {
+  const cached = readCachedLocation();
+  if (cached) {
+    return { lat: cached.lat, lon: cached.lon, name: cached.name, source: 'cache', isFallback: true, note: 'ตำแหน่งล่าสุด' };
+  }
+  const ip = await ipGeolocation();
+  if (ip) {
+    return { lat: ip.lat, lon: ip.lon, name: null, source: 'ip', isFallback: true, note: 'โดยประมาณ' };
+  }
+  return { ...FALLBACK_COORDS, source: 'default', isFallback: true, note: 'ค่าเริ่มต้น · แตะเพื่อหาตำแหน่ง' };
+}
+
+const THAI_RE = /[\u0E00-\u0E7F]/;
+
+async function resolveLocationName(lat, lon) {
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  if (GEOCODE_CACHE.has(key)) return GEOCODE_CACHE.get(key);
+  try {
+    const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&localityLanguage=th`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error('geocode failed');
+    const data = await res.json();
+    const clean = (s) => (s || '').replace(/^(จังหวัด|อำเภอ|เขต|แขวง|ตำบล)/, '').trim();
+    const province = clean(data.principalSubdivision);
+    const local = clean(data.locality || data.city);
+    let name = province || local;
+    if (
+      province && local && local !== province &&
+      THAI_RE.test(local) && !local.includes(province) && !province.includes(local)
+    ) {
+      name = `${local}, ${province}`;
+    }
+    if (name) {
+      GEOCODE_CACHE.set(key, name);
+      return name;
+    }
+  } catch {
+    // ignore geocode failure
+  }
+  return `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+}
+
+// ---- PM2.5 from Air4Thai (Pollution Control Dept.) - nearest real monitoring station ----
+const AIR4THAI_URL = 'https://air4thai.pcd.go.th/services/getNewAQI_JSON.php';
+const AIR4THAI_MAX_KM = 50;          // ignore stations farther than this
+const AIR4THAI_MAX_AGE_H = 6;        // ignore stale readings (station offline)
+let air4thaiCache = { t: 0, stations: null };
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+
+async function fetchJsonWithTimeout(url, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function loadAir4ThaiStations() {
+  if (air4thaiCache.stations && Date.now() - air4thaiCache.t < 15 * 60 * 1000) {
+    return air4thaiCache.stations;
+  }
+  // 1) direct call  2) public CORS relay (only used if the browser blocks the direct call)
+  const urls = [
+    AIR4THAI_URL,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(AIR4THAI_URL)}`,
+  ];
+  let lastErr = null;
+  for (const u of urls) {
+    try {
+      const json = await fetchJsonWithTimeout(u, 9000);
+      if (json && Array.isArray(json.stations) && json.stations.length) {
+        air4thaiCache = { t: Date.now(), stations: json.stations };
+        return json.stations;
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('Air4Thai unavailable');
+}
+
+function readStationPm25(st) {
+  const last = st.AQILast || st.LastUpdate || {};
+  const pm = last.PM25 ? parseFloat(last.PM25.value) : NaN;
+  if (!Number.isFinite(pm) || pm < 0) return null;
+  if (last.date && last.time) {
+    const ts = Date.parse(`${last.date}T${last.time}:00+07:00`);
+    if (Number.isFinite(ts) && Date.now() - ts > AIR4THAI_MAX_AGE_H * 3600 * 1000) return null;
+  }
+  return pm;
+}
+
+async function getAir4ThaiPm25(lat, lon) {
+  const stations = await loadAir4ThaiStations();
+  let best = null;
+  for (const st of stations) {
+    const slat = parseFloat(st.lat);
+    const slon = parseFloat(st.long);
+    if (!Number.isFinite(slat) || !Number.isFinite(slon)) continue;
+    const pm = readStationPm25(st);
+    if (pm == null) continue;
+    const dist = haversineKm(lat, lon, slat, slon);
+    if (!best || dist < best.dist) best = { dist, pm, st };
+  }
+  if (!best || best.dist > AIR4THAI_MAX_KM) return null;
+  const nm = (best.st.nameTH || best.st.areaTH || '').replace(/^สถานี/, '').trim();
+  const km = best.dist < 1 ? '<1' : best.dist.toFixed(0);
+  return { value: Math.round(best.pm * 10) / 10, label: `${nm || best.st.stationID} (${km} กม.)` };
+}
+
+// ---- PM2.5 from WAQI / aqicn.org (primary source) ----
+const WAQI_TOKEN = 'e502ebbe6ccd673010508dbde755722de62c1bc1';
+const WAQI_MAX_KM = 50;       // ignore stations farther than this from the device
+const WAQI_MAX_AGE_H = 6;     // ignore stale readings
+
+// US-EPA PM2.5 breakpoints (µg/m³) <-> AQI. WAQI returns the PM2.5 *AQI sub-index*, not µg/m³.
+const PM25_BREAKPOINTS = [
+  [0, 50, 0.0, 9.0],
+  [51, 100, 9.1, 35.4],
+  [101, 150, 35.5, 55.4],
+  [151, 200, 55.5, 125.4],
+  [201, 300, 125.5, 225.4],
+  [301, 500, 225.5, 325.4],
+];
+
+function aqiToPm25(aqi) {
+  if (!Number.isFinite(aqi) || aqi < 0) return null;
+  for (const [iLo, iHi, cLo, cHi] of PM25_BREAKPOINTS) {
+    if (aqi <= iHi) {
+      const c = ((aqi - iLo) * (cHi - cLo)) / (iHi - iLo) + cLo;
+      return Math.round(c * 10) / 10;
+    }
+  }
+  return 325.4;
+}
+
+async function getWaqiPm25(lat, lon) {
+  // 1) station nearest to the device GPS fix  2) "here" (WAQI's own IP-based lookup) as a backup
+  const urls = [
+    `https://api.waqi.info/feed/geo:${lat.toFixed(4)};${lon.toFixed(4)}/?token=${WAQI_TOKEN}`,
+    `https://api.waqi.info/feed/here/?token=${WAQI_TOKEN}`,
+  ];
+  for (const url of urls) {
+    try {
+      const json = await fetchJsonWithTimeout(url, 8000);
+      if (!json || json.status !== 'ok' || !json.data) continue;
+      const d = json.data;
+      const pmIdx = d.iaqi && d.iaqi.pm25 ? Number(d.iaqi.pm25.v) : NaN;
+      const pm = aqiToPm25(pmIdx);
+      if (pm == null) continue;
+
+      const iso = d.time && d.time.iso;
+      if (iso) {
+        const ts = Date.parse(iso);
+        if (Number.isFinite(ts) && Date.now() - ts > WAQI_MAX_AGE_H * 3600 * 1000) continue;
+      }
+
+      let km = null;
+      const geo = d.city && d.city.geo;
+      if (Array.isArray(geo) && geo.length >= 2) {
+        km = haversineKm(lat, lon, Number(geo[0]), Number(geo[1]));
+        if (Number.isFinite(km) && km > WAQI_MAX_KM) continue;
+      }
+
+      const name = ((d.city && d.city.name) || '').trim();
+      const kmTxt = km == null || !Number.isFinite(km) ? '' : ` (${km < 1 ? '<1' : km.toFixed(0)} กม.)`;
+      return { value: pm, aqi: Math.round(pmIdx), label: `${name || 'WAQI'}${kmTxt}` };
+    } catch {
+      // try the next URL
+    }
+  }
+  return null;
+}
+
+async function fetchWeatherAndAirQuality(coords) {
+  const baseName = coords.name || (await resolveLocationName(coords.lat, coords.lon));
+  const locationName = coords.note ? `${baseName} (${coords.note})` : baseName;
+
+  const weatherUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}` +
+    `&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,cloud_cover&timezone=auto`;
+
+  const airUrl =
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${coords.lat}&longitude=${coords.lon}` +
+    `&current=pm2_5,pm10&timezone=auto`;
+
+  const [weatherRes, airRes, waqi, a4t] = await Promise.all([
+    fetch(weatherUrl),
+    fetch(airUrl).catch(() => null),
+    getWaqiPm25(coords.lat, coords.lon).catch(() => null),
+    getAir4ThaiPm25(coords.lat, coords.lon).catch(() => null),
+  ]);
+
+  if (!weatherRes.ok) {
+    throw new Error(`Open-Meteo weather HTTP ${weatherRes.status}`);
+  }
+  const weatherJson = await weatherRes.json();
+  const currentW = weatherJson.current || {};
+
+  let pm25 = null;
+  let pmSource = '';
+  if (waqi) {
+    pm25 = waqi.value;
+    pmSource = `AQICN · ${waqi.label} · AQI ${waqi.aqi}`;
+  } else if (a4t) {
+    pm25 = a4t.value;
+    pmSource = `Air4Thai · ${a4t.label}`;
+  } else if (airRes && airRes.ok) {
+    // no Air4Thai station nearby / API blocked: fall back to modelled estimate
+    const airJson = await airRes.json();
+    if (airJson.current && typeof airJson.current.pm2_5 === 'number') {
+      pm25 = Math.round(airJson.current.pm2_5);
+      pmSource = 'ค่าประมาณ (Open-Meteo)';
+    }
+  }
+
+  const tempC = typeof currentW.temperature_2m === 'number'
+    ? Math.round(currentW.temperature_2m)
+    : 29;
+  const weatherCode = typeof currentW.weather_code === 'number' ? currentW.weather_code : 0;
+  const cloudCover = typeof currentW.cloud_cover === 'number' ? currentW.cloud_cover : 20;
+  const windSpeed = typeof currentW.wind_speed_10m === 'number' ? currentW.wind_speed_10m : 8;
+  const humidity = typeof currentW.relative_humidity_2m === 'number'
+    ? Math.round(currentW.relative_humidity_2m)
+    : 65;
+
+  const interpreted = interpretWeatherCode(weatherCode, cloudCover, windSpeed);
+  const pmMeta = classifyPm25(pm25);
+
+  return {
+    lat: coords.lat,
+    lon: coords.lon,
+    isFallback: coords.isFallback,
+    locationSource: coords.source,
+    locationBaseName: baseName,
+    locationName,
+    tempC,
+    humidity,
+    weatherCode,
+    cloudCover,
+    windSpeed,
+    pm25,
+    pmSource,
+    pmMeta,
+    condition: interpreted.condition,
+    windy: interpreted.windy,
+    conditionLabel: interpreted.label,
+    updatedAt: Date.now(),
+  };
+}
+
+// === dialog.js ===
+function pickCharacterLines(character, weather, sceneId, phaseId) {
+  const pm = weather.pm25;
+  const pmKey = weather.pmMeta?.key || 'unknown';
+  const cond = weather.condition;
+  const temp = weather.tempC;
+
+  if (character === 'shiba') {
+    const pool = [];
+    if (cond === 'rain' || cond === 'thunderstorm') {
+      pool.push('โฮ่ง! ฝนตกแล้ว รีบหาที่หลบกัน!', `บ๊อก! ${temp}°C ฟ้าร้องน่ากลัว!`);
+    } else if (weather.windy) {
+      pool.push(`โฮ่ง! ลมแรง ${Math.round(weather.windSpeed)} กม./ชม. หูปลิวเลย!`, 'บ๊อกๆ ลมพัดเย็นสบายดีจัง!');
+    } else if (cond === 'fog') {
+      pool.push('โฮ่ง? หมอกลงหนา เดินระวังนะ!', `อากาศเย็นมีหมอก ${temp}°C เลย`);
+    } else {
+      pool.push(`โฮ่ง! วันนี้ ${temp}°C อากาศดีจัง`, 'บ๊อกๆ ออกไปวิ่งเล่นกันเถอะ!');
+    }
+
+    if (pm != null) {
+      if (pmKey === 'good') {
+        pool.push(`PM2.5 แค่ ${pm} µg/m³ อากาศดีมาก!`, 'ฝุ่นน้อย สูดหายใจเต็มปอดเลย!');
+      } else if (pmKey === 'moderate') {
+        pool.push(`PM2.5 วันนี้ ${pm} µg/m³ ระดับปานกลางนะ`);
+      } else if (pmKey === 'sensitive') {
+        pool.push(`เตือน! PM2.5 ${pm} µg/m³ ใส่แมสก์ด้วยนะ!`);
+      } else {
+        pool.push(`อันตราย! PM2.5 สูง ${pm} µg/m³ รีบเข้าบ้าน!`);
+      }
+    }
+
+    if (sceneId === 'seven') pool.push('โฮ่ง! อยากกินไส้กรอกเซเว่น!', 'คนถือถุงเซเว่นเต็มเลย!');
+    if (sceneId === 'beach') pool.push('บ๊อก! ดูวาฬยักษ์กับเรือลำใหญ่สิ!', 'นกนางนวลบินเต็มหาดเลย!');
+    if (sceneId === 'city') pool.push('รถไฟฟ้าวิ่งผ่านแล้ว! โฮ่ง!', 'แท็กซี่สีสวยจังเลย');
+    if (sceneId === 'mountain') pool.push('โฮ่ง! ช้างตัวเบ้อเร่อเลย!', 'ดูนกเงือกบินบนฟ้าสิ!');
+    if (sceneId === 'countryside') pool.push('วิ่งเล่นบนคันนาสนุกจัง!', 'โฮ่ง! ไก่จิกข้าวอยู่นู่น!');
+    if (phaseId === 'night') pool.push('ดาวเต็มฟ้าเลย โฮ่ง~');
+
+    return pool;
+  }
+
+  // Cat lines
+  const pool = [];
+  if (cond === 'rain' || cond === 'thunderstorm') {
+    pool.push('เมี๊ยว! ไม่ชอบน้ำฝน พกร่มด้วยนะ!', 'แง้ว~ ขนเปียกหมดแล้ว');
+  } else if (weather.windy) {
+    pool.push('เมี๊ยว~ ขนฟูตามลมเลย ระวังของปลิวนะ', `ลมเย็นสบายจัง ${temp}°C เอง`);
+  } else if (cond === 'fog') {
+    pool.push('เมี๊ยว? หมอกลอยเต็มไปหมดเลย', 'อากาศชื้นๆ ดูแลสุขภาพด้วยนะ');
+  } else {
+    pool.push(`เมี๊ยว~ ${temp}°C กำลังน่าอาบแดดเลย`, 'ง้าวว ท้องฟ้าโปร่งสบายตัวจัง');
+  }
+
+  if (pm != null) {
+    if (pmKey === 'good') {
+      pool.push(`เมี๊ยว~ PM2.5 ${pm} อากาศใสกิ๊ง!`);
+    } else if (pmKey === 'moderate') {
+      pool.push(`เมี๊ยว ค่าฝุ่น ${pm} µg/m³ พอเดินเล่นได้`);
+    } else {
+      pool.push(`เมี๊ยว! ฝุ่น ${pm} แสบจมูก ใส่ N95 นะนุด!`);
+    }
+  }
+
+  if (sceneId === 'seven') pool.push('เมี๊ยว~ มารอปลาทูหน้าเซเว่น!', 'แอร์เซเว่นเย็นฉ่ำดีจัง');
+  if (sceneId === 'beach') pool.push('เมี๊ยว! วาฬตัวใหญ่มาก พ่นน้ำสูงจัง!', 'เรือลำใหญ่แล่นผ่านทะเลแล้ว~');
+  if (sceneId === 'city') pool.push('เมี๊ยว~ รถแท็กซี่ผ่านมาอีกคันแล้ว', 'ไฟตึกสวยเหมือนดาวเลย');
+  if (sceneId === 'mountain') pool.push('เมี๊ยว! กวางน้อยกับช้างน่ารักจัง', 'นกเงือกบินผ่านยอดเขาแล้ว~');
+  if (sceneId === 'countryside') pool.push('เมี๊ยว~ ลมทุ่งนาชวนง่วงจัง', 'แอบดูไก่ในเล้าดีกว่า');
+  if (phaseId === 'night') pool.push('เมี๊ยว~ คืนนี้พระจันทร์สวยจัง');
+
+  return pool;
+}
+
+function pickJumpLine(character) {
+  if (character === 'shiba') {
+    return ['ฮึบ! โฮ่ง!!', 'กระโดดสูงเลย! บ๊อก!', 'เย้! ดีใจจัง!'][Math.floor(Math.random() * 3)];
+  }
+  return ['เมี๊ยว!! ฮึบ!', 'ปุ๊ง! กระโดด!', 'ง้าวว สนุกจัง!'][Math.floor(Math.random() * 3)];
+}
+
+function pickBellyLine(character) {
+  if (character === 'shiba') {
+    return ['ฮิๆ เกาพุงให้หน่อย~ โฮ่ง!', 'อ๊ะ! จั๊กจี้พุงเลย!', 'บ๊อกๆ สบายพุงจัง~'][Math.floor(Math.random() * 3)];
+  }
+  return ['เมี๊ยว~ เกาพุงให้หน่อยสิ', 'ครืดดด~ สบายพุงจัง', 'อย่าจิ้มแรงนะ จั๊กจี้!'][Math.floor(Math.random() * 3)];
+}
+
+// === characters.js ===
+const CELL = 52;
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+const BELLY_SEQ = {
+  cat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  shiba: [0, 1, 2, 3, 4, 5, 6, 7, 11, 15], // only the "lying on back" frames of the dog sheet
+};
+
+class PetActor {
+  constructor(id, sheetUrls, initXFrac, baseSpeed) {
+    this.id = id;
+    this.sheetUrls = sheetUrls; // { none, rain, mask, cold, belly }
+    this.sheets = {};
+    this.outfit = 'none'; // 'none' | 'rain' | 'mask' | 'cold'
+    this.initXFrac = initXFrac;
+    this.baseSpeed = baseSpeed;
+
+    this.x = 180;
+    this.facing = 1; // 1 = right, -1 = left
+    this.state = 'walk'; // 'walk' | 'run' | 'sit' | 'jump' | 'belly'
+    this.stateTimer = 2.5;
+    this.frameTimer = 0;
+    this.frameIndex = 0;
+
+    this.jumpY = 0;
+    this.jumpVel = 0;
+    this.prevState = 'walk';
+    this.bellyTimer = 0;
+
+    this.speechText = '';
+    this.speechTimer = 0;
+    this.nextSpeechCooldown = id === 'shiba' ? 1.5 : 4.2;
+  }
+
+  async load() {
+    const entries = Object.entries(this.sheetUrls);
+    const loaded = await Promise.all(
+      entries.map(([k, u]) => loadImage(u).then((img) => [k, img]).catch(() => [k, null]))
+    );
+    for (const [k, img] of loaded) this.sheets[k] = img;
+    if (!this.sheets.none) throw new Error(`missing base sprite sheet for ${this.id}`);
+  }
+
+  // current sprite sheet (falls back to the plain one if an outfit sheet failed to load)
+  get sheet() {
+    return this.sheets[this.outfit] || this.sheets.none;
+  }
+
+  setOutfit(outfit) {
+    if (outfit === this.outfit) return false;
+    this.outfit = outfit;
+    return true;
+  }
+
+  reset(worldW) {
+    this.x = Math.round(worldW * this.initXFrac);
+    this.facing = this.id === 'shiba' ? 1 : -1;
+    this.state = 'walk';
+    this.stateTimer = 2 + Math.random() * 2;
+    this.frameIndex = 0;
+    this.frameTimer = 0;
+    this.jumpY = 0;
+    this.jumpVel = 0;
+    this.bellyTimer = 0;
+  }
+
+  triggerJump(line) {
+    if (this.state !== 'jump') {
+      this.prevState = this.state === 'sit' || this.state === 'belly' ? 'walk' : this.state;
+    }
+    this.state = 'jump';
+    this.jumpVel = -148;
+    this.jumpY = -1;
+    this.frameIndex = 0;
+    this.frameTimer = 0;
+    if (line) {
+      this.say(line, 3.2);
+    }
+  }
+
+  // lie on its back and scratch its belly for a few seconds
+  triggerBelly(line) {
+    if (this.state === 'belly') return;
+    if (this.state !== 'jump') {
+      this.prevState = this.state === 'sit' ? 'walk' : this.state;
+    }
+    this.state = 'belly';
+    this.bellyTimer = 2.8 + Math.random() * 1.8;
+    this.jumpY = 0;
+    this.jumpVel = 0;
+    this.frameIndex = 0;
+    this.frameTimer = 0;
+    if (line) {
+      this.say(line, 3.4);
+    }
+  }
+
+  // tapped by the user: randomly pick a happy jump or a belly scratch
+  reactToTap(jumpLine, bellyLine) {
+    if (this.state === 'belly') return;
+    if (this.state !== 'jump' && this.sheets.belly && Math.random() < 0.5) {
+      this.triggerBelly(bellyLine);
+    } else {
+      this.triggerJump(jumpLine);
+    }
+  }
+
+  say(text, duration = 4.2) {
+    this.speechText = text;
+    this.speechTimer = duration;
+  }
+
+  update(dt, worldW, isRaining) {
+    // Clamp position inside safe walkable margins
+    const margin = 42;
+    const minX = margin;
+    const maxX = Math.max(margin + 20, worldW - margin);
+
+    if (this.speechTimer > 0) {
+      this.speechTimer = Math.max(0, this.speechTimer - dt);
+    }
+    if (this.nextSpeechCooldown > 0) {
+      this.nextSpeechCooldown -= dt;
+    }
+
+    if (this.state === 'belly') {
+      this.bellyTimer -= dt;
+      this.frameTimer += dt;
+      if (this.frameTimer >= 0.13) {
+        this.frameTimer -= 0.13;
+        this.frameIndex = (this.frameIndex + 1) % BELLY_SEQ[this.id].length;
+      }
+      if (this.bellyTimer <= 0) {
+        this.state = this.prevState || 'walk';
+        this.stateTimer = 1.4 + Math.random() * 2;
+        this.frameIndex = 0;
+        this.frameTimer = 0;
+      }
+      return;
+    }
+
+    if (this.state === 'jump') {
+      this.jumpVel += 430 * dt;
+      this.jumpY += this.jumpVel * dt;
+      this.frameTimer += dt;
+
+      if (this.jumpVel < -35) {
+        this.frameIndex = 0;
+      } else if (this.jumpVel < 35) {
+        this.frameIndex = 1;
+      } else if (this.jumpY < -4) {
+        this.frameIndex = 2;
+      } else {
+        this.frameIndex = 3;
+      }
+
+      if (this.jumpY >= 0) {
+        this.jumpY = 0;
+        this.jumpVel = 0;
+        this.state = this.prevState || 'walk';
+        this.stateTimer = 2.0 + Math.random() * 2.5;
+        this.frameIndex = 0;
+      }
+      return;
+    }
+
+    this.stateTimer -= dt;
+    if (this.stateTimer <= 0) {
+      const r = Math.random();
+      if (isRaining) {
+        // Hurry along when raining
+        this.state = r < 0.55 ? 'run' : r < 0.85 ? 'walk' : 'sit';
+        this.stateTimer = 1.6 + Math.random() * 2.2;
+      } else if (r < 0.48) {
+        this.state = 'walk';
+        this.stateTimer = 2.6 + Math.random() * 3.2;
+      } else if (r < 0.72) {
+        this.state = 'sit';
+        this.stateTimer = 2.4 + Math.random() * 2.8;
+      } else {
+        this.state = 'run';
+        this.stateTimer = 1.5 + Math.random() * 2.0;
+      }
+
+      if (this.state !== 'sit' && Math.random() < 0.45) {
+        this.facing = Math.random() < 0.5 ? 1 : -1;
+      }
+      this.frameIndex = 0;
+      this.frameTimer = 0;
+    }
+
+    const frameRate =
+      this.state === 'run' ? 0.11 : this.state === 'walk' ? 0.17 : 0.36;
+
+    this.frameTimer += dt;
+    if (this.frameTimer >= frameRate) {
+      this.frameTimer -= frameRate;
+      this.frameIndex = (this.frameIndex + 1) % 4;
+    }
+
+    const speedMult = this.state === 'run' ? 1.9 : this.state === 'walk' ? 1.0 : 0;
+    if (speedMult > 0) {
+      this.x += this.facing * this.baseSpeed * speedMult * dt;
+      if (this.x <= minX) {
+        this.x = minX;
+        this.facing = 1;
+      } else if (this.x >= maxX) {
+        this.x = maxX;
+        this.facing = -1;
+      }
+    }
+  }
+
+  getRow() {
+    if (this.state === 'walk') return 0;
+    if (this.state === 'run') return 1;
+    if (this.state === 'sit') return 2;
+    return 3;
+  }
+
+  draw(ctx, groundY) {
+    let sheet = this.sheet;
+    if (!sheet) return;
+    const drawY = Math.round(groundY + this.jumpY);
+    const drawX = Math.round(this.x);
+
+    // Subtle ground shadow shrinking slightly on jump
+    const shadowScale = Math.max(0.45, 1 + this.jumpY / 45);
+    const sw = Math.round(24 * shadowScale);
+    ctx.fillStyle = 'rgba(10, 14, 24, 0.32)';
+    ctx.fillRect(drawX - Math.round(sw / 2), Math.round(groundY) - 2, sw, 3);
+
+    let sx;
+    let sy;
+    if (this.state === 'belly' && this.sheets.belly) {
+      sheet = this.sheets.belly;
+      const seq = BELLY_SEQ[this.id];
+      const idx = seq[this.frameIndex % seq.length];
+      sx = (idx % 4) * CELL;
+      sy = Math.floor(idx / 4) * CELL;
+    } else {
+      sx = this.frameIndex * CELL;
+      sy = this.getRow() * CELL;
+    }
+
+    ctx.save();
+    ctx.translate(drawX, drawY);
+    if (this.facing < 0) {
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(
+      sheet,
+      sx,
+      sy,
+      CELL,
+      CELL,
+      -Math.round(CELL / 2),
+      -CELL + 2,
+      CELL,
+      CELL
+    );
+    ctx.restore();
+  }
+
+  getMouthAnchor(groundY) {
+    // Mouth coordinates relative to feet center inside 52x52 cell
+    let dx = 13;
+    let dy = -26;
+    if (this.state === 'sit') {
+      dx = this.id === 'cat' ? 9 : 10;
+      dy = -27;
+    } else if (this.state === 'run') {
+      dx = 15;
+      dy = -24;
+    } else if (this.state === 'jump') {
+      dx = 12;
+      dy = -29;
+    } else if (this.state === 'belly') {
+      dx = 11;
+      dy = -31;
+    }
+    return {
+      x: this.x + dx * this.facing,
+      y: groundY + this.jumpY + dy,
+      facing: this.facing,
+    };
+  }
+}
+
+class PetManager {
+  constructor() {
+    const sheets = (a) => ({
+      none: `sprites/${a}-normal.png`,
+      rain: `sprites/${a}-rain.png`,
+      mask: `sprites/${a}-mask.png`,
+      cold: `sprites/${a}-cold.png`,
+      belly: `sprites/${a}-belly.png`,
+    });
+    this.shiba = new PetActor('shiba', sheets('shiba'), 0.34, 26);
+    this.cat = new PetActor('cat', sheets('cat'), 0.64, 23);
+  }
+
+  async loadAll() {
+    await Promise.all([this.shiba.load(), this.cat.load()]);
+  }
+
+  setOutfit(outfit) {
+    const a = this.shiba.setOutfit(outfit);
+    const b = this.cat.setOutfit(outfit);
+    return a || b;
+  }
+
+  reset(worldW) {
+    this.shiba.reset(worldW);
+    this.cat.reset(worldW);
+  }
+
+  triggerBothJump(shibaLine, catLine) {
+    this.shiba.triggerJump(shibaLine);
+    this.cat.triggerJump(catLine);
+  }
+
+  update(dt, worldW, isRaining) {
+    this.shiba.update(dt, worldW, isRaining);
+    this.cat.update(dt, worldW, isRaining);
+  }
+
+  draw(ctx, groundY) {
+    // Slight y-offset so they don't overlap identically when crossing
+    this.cat.draw(ctx, groundY - 2);
+    this.shiba.draw(ctx, groundY + 1);
+  }
+
+  hitTest(logicalX, logicalY, groundY) {
+    const check = (pet, gy) =>
+      Math.abs(logicalX - pet.x) <= 28 &&
+      logicalY >= gy + pet.jumpY - 54 &&
+      logicalY <= gy + 8;
+    if (check(this.shiba, groundY + 1)) return this.shiba;
+    if (check(this.cat, groundY - 2)) return this.cat;
+    return null;
+  }
+}
+
+// === scenes.js ===
+const SCENES = [
+  { id: 'countryside', shortName: 'ทุ่งนา', fullName: 'ทุ่งนาชนบท' },
+  { id: 'city', shortName: 'ในเมือง', fullName: 'ตึกในเมือง' },
+  { id: 'beach', shortName: 'ทะเล', fullName: 'วิวทะเลชายหาด' },
+  { id: 'mountain', shortName: 'ภูเขา', fullName: 'วิวภูเขา' },
+  { id: 'seven', shortName: 'เซเว่น', fullName: 'หน้าร้านเซเว่น' },
+];
+
+const PHASE_LABELS = {
+  day: 'กลางวัน',
+  evening: 'ยามเย็น',
+  night: 'กลางคืน',
+};
+
+function getTimePhase(date) {
+  const mins = date.getHours() * 60 + date.getMinutes();
+  if (mins >= 360 && mins <= 780) return 'day';     // 06:00 - 13:00
+  if (mins >= 781 && mins <= 1050) return 'evening'; // 13:01 - 17:30
+  return 'night';                                    // 17:31 - 05:59
+}
+
+function mulberry32(seed) {
+  let t = seed >>> 0;
+  return function () {
+    t += 0x6d2b79f5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function drawCirclePx(ctx, cx, cy, r, color) {
+  ctx.fillStyle = color;
+  const r2 = r * r;
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dy * dy <= r2) {
+        ctx.fillRect(Math.round(cx + dx), Math.round(cy + dy), 1, 1);
+      }
+    }
+  }
+}
+
+function drawPolygonPx(ctx, pts, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) {
+    ctx.lineTo(pts[i][0], pts[i][1]);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+class WorldRenderer {
+  constructor() {
+    this.time = 0;
+    this.stars = [];
+    this.clouds = [];
+    this.raindrops = [];
+    this.splashes = [];
+    this.windStreaks = [];
+    this.fogBands = [];
+    this.fireflies = [];
+
+    // City actors
+    this.train = { x: -160, dir: 1, wait: 1.5 };
+    this.taxis = [];
+    this.cityBuildings = [];
+
+    // Beach actors
+    this.ship = { x: -110, dir: 1, speed: 14, smokeTimer: 0, smokes: [] };
+    this.skyGulls = [];
+    this.beachGulls = [];
+    this.crabs = [];
+    this.seaCreatures = [];
+    this.seaSplashes = [];
+    this.creatureTimer = 1.6;
+
+    // Mountain actors
+    this.elephants = [];
+    this.deer = [];
+    this.hornbills = [];
+
+    // Seven actors
+    this.shoppers = [];
+    this.pedestrians = [];
+    this.doorOpenTimer = 0;
+    this.shopperSpawnTimer = 2.0;
+    this.motoTaxi = null;
+    this.motoTimer = 3.5;
+
+    // Countryside chickens & bird flock (8 birds)
+    this.chickens = [];
+    this.birdFlock = { x: -40, y: 46, dir: 1, speed: 30, birds: [] };
+
+    // Lightning state
+    this.lightningAlpha = 0;
+    this.lightningTimer = 4;
+    this.lightningX = 240;
+    this.flashQueue = [];
+    this.bolt = null;
+
+    // New sprite images (garbage truck / bags / traffic light)
+    this.sprites = {};
+    this.tintCache = new Map();
+
+    // Seven: garbage pile + garbage truck (every 30 min the pile comes back and the truck comes again)
+    this.trash = { present: true, pending: true, delay: 5, truck: null };
+
+    // City: traffic light (turns red by itself every 10 / 15 / 20 min) + vehicles
+    this.light = { state: 'green', timer: 600 + Math.floor(Math.random() * 3) * 300 };
+    this.vehicles = [];
+
+    this.initStaticElements(540, 304);
+  }
+
+  initStaticElements(W, H) {
+    const rng = mulberry32(20261206);
+
+    this.stars = Array.from({ length: 65 }, () => ({
+      x: Math.floor(rng() * W),
+      y: Math.floor(rng() * (H * 0.52)),
+      phase: rng() * Math.PI * 2,
+      big: rng() < 0.2,
+    }));
+
+    this.clouds = Array.from({ length: 8 }, (_, i) => ({
+      x: (i * 85 + rng() * 40) % (W + 120) - 60,
+      y: 16 + Math.floor(rng() * (H * 0.30)),
+      w: 36 + Math.floor(rng() * 34),
+      speed: 4 + rng() * 5,
+    }));
+
+    this.raindrops = Array.from({ length: 120 }, () => ({
+      x: rng() * (W + 80),
+      y: rng() * H,
+      len: 7 + Math.floor(rng() * 6),
+      speed: 230 + rng() * 90,
+    }));
+
+    this.windStreaks = Array.from({ length: 14 }, () => ({
+      x: rng() * W,
+      y: 25 + rng() * (H * 0.72),
+      len: 20 + Math.floor(rng() * 28),
+      speed: 140 + rng() * 80,
+    }));
+
+    this.fogBands = Array.from({ length: 6 }, (_, i) => ({
+      x: rng() * W,
+      y: Math.round(H * (0.36 + i * 0.085)),
+      w: 110 + Math.floor(rng() * 100),
+      speed: 8 + rng() * 8,
+    }));
+
+    this.fireflies = Array.from({ length: 18 }, () => ({
+      x: 40 + rng() * (W - 80),
+      y: H * 0.56 + rng() * (H * 0.22),
+      phase: rng() * Math.PI * 2,
+      vx: (rng() - 0.5) * 14,
+    }));
+
+    // City buildings layout (normalized across W)
+    const bColors = ['#2d354f', '#35405e', '#262e45', '#3d4868', '#2a334a'];
+    this.cityBuildings = [];
+    let bx = 0;
+    let idx = 0;
+    while (bx < W + 40) {
+      const bw = 34 + Math.floor(rng() * 28);
+      const bh = 68 + Math.floor(rng() * 72);
+      const cols = Math.max(3, Math.floor((bw - 8) / 7));
+      const rows = Math.max(4, Math.floor((bh - 14) / 8));
+      const litMask = Array.from({ length: rows * cols }, () => rng() < 0.58);
+      this.cityBuildings.push({
+        x: bx,
+        w: bw,
+        h: bh,
+        color: bColors[idx % bColors.length],
+        cols,
+        rows,
+        litMask,
+        hasAntenna: rng() < 0.45,
+        billboard: idx === 4 || idx === 9,
+      });
+      bx += bw + (rng() < 0.35 ? 4 : 1);
+      idx++;
+    }
+
+    this.resetDynamicActors(W, H);
+  }
+
+  resetDynamicActors(W, H) {
+    const rng = mulberry32(Math.floor(Math.random() * 99999));
+
+    // City taxis
+    this.train = { x: -180, dir: 1, wait: 0.8 };
+    this.vehicles = this.makeVehicles(W);
+
+    // Beach sea creatures, ship & seagulls
+    this.ship = { x: W * 0.18, dir: 1, speed: 13, smokeTimer: 0, smokes: [] };
+    this.skyGulls = Array.from({ length: 5 }, (_, i) => ({
+      x: (i * 115 + rng() * 50) % W,
+      y: 22 + rng() * 58,
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 20 + rng() * 14,
+      phase: rng() * Math.PI * 2,
+    }));
+    this.beachGulls = Array.from({ length: 3 }, (_, i) => ({
+      x: W * (0.24 + i * 0.25),
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 10 + rng() * 5,
+      peck: i === 1,
+      timer: 1.2 + rng() * 2,
+    }));
+    this.crabs = Array.from({ length: 3 }, (_, i) => ({
+      x: W * (0.22 + i * 0.28),
+      yOffset: 4 + i * 4,
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 22 + i * 5,
+      pauseTimer: 0,
+      moveTimer: 1.4 + rng() * 1.6,
+      phase: rng() * Math.PI * 2,
+      color: i === 1 ? '#e8523f' : '#f26a3d',
+    }));
+    this.seaCreatures = [];
+    this.seaSplashes = [];
+    this.creatureTimer = 1.0;
+
+    // Mountain elephants, deer & hornbills
+    this.elephants = [
+      { x: W * 0.26, dir: 1, speed: 9.5, phase: 0 },
+      { x: W * 0.76, dir: -1, speed: 8.5, phase: 2.1 },
+    ];
+    this.deer = Array.from({ length: 4 }, (_, i) => ({
+      x: W * (0.16 + i * 0.21),
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 17 + (i % 2) * 5,
+      grazeTimer: 1 + rng() * 3,
+      grazing: i % 2 === 1,
+      phase: rng() * 4,
+    }));
+    this.hornbills = [
+      { x: 60, y: 42, dir: 1, speed: 28, phase: 0 },
+      { x: 380, y: 64, dir: -1, speed: 24, phase: 1.9 },
+    ];
+
+    // Seven shoppers, pedestrians & win-motorcycle taxi
+    this.shoppers = [];
+    this.doorOpenTimer = 0;
+    this.shopperSpawnTimer = 1.2;
+    this.motoTaxi = null;
+    this.motoTimer = 3.5;
+    this.pedestrians = [
+      { x: 70, dir: 1, speed: 25, shirt: '#4c9be8', pants: '#27314f', hair: '#1d1a24', hasBag: false },
+      { x: 320, dir: -1, speed: 22, shirt: '#f0786c', pants: '#343c54', hair: '#4a2e1d', hasBag: false },
+      { x: 470, dir: -1, speed: 28, shirt: '#f2c75c', pants: '#252b3d', hair: '#1a1820', hasBag: true },
+    ];
+
+    // Countryside chickens & 8-bird flock
+    this.chickens = [
+      { x: 34, dir: 1, phase: 0, peck: false, timer: 1.5 },
+      { x: 64, dir: -1, phase: 1.7, peck: true, timer: 2.1 },
+    ];
+    this.birdFlock = {
+      x: 80,
+      y: 44,
+      dir: 1,
+      speed: 32,
+      birds: [
+        { dx: 0, dy: 0, phase: 0.0 },
+        { dx: -12, dy: -6, phase: 0.7 },
+        { dx: -15, dy: 7, phase: 1.4 },
+        { dx: -26, dy: -11, phase: 2.1 },
+        { dx: -28, dy: 12, phase: 2.8 },
+        { dx: -39, dy: -4, phase: 3.5 },
+        { dx: -44, dy: 16, phase: 4.2 },
+        { dx: -53, dy: -14, phase: 4.9 },
+      ],
+    };
+  }
+
+  update(dt, W, H, sceneId, weather) {
+    this.time += dt;
+    const windMult = weather.windy ? 2.4 : 1.0;
+    this.updateTrafficLight(dt);
+
+    // Clouds
+    for (const c of this.clouds) {
+      c.x += c.speed * windMult * dt;
+      if (c.x > W + 70) c.x = -c.w - 30;
+    }
+
+    // Rain & thunderstorm
+    const isStorm = weather.condition === 'thunderstorm';
+    const isRain = weather.condition === 'rain' || isStorm;
+    if (isRain) {
+      const groundY = Math.round(H * 0.84);
+      for (const r of this.raindrops) {
+        r.x -= r.speed * 0.25 * dt;
+        r.y += r.speed * dt;
+        if (r.y > groundY + 12) {
+          if (Math.random() < 0.35) {
+            this.splashes.push({ x: r.x, y: groundY + Math.random() * 14, life: 0.22 });
+          }
+          r.y = -12;
+          r.x = Math.random() * (W + 100);
+        }
+      }
+      for (let i = this.splashes.length - 1; i >= 0; i--) {
+        this.splashes[i].life -= dt;
+        if (this.splashes[i].life <= 0) this.splashes.splice(i, 1);
+      }
+    }
+
+    // Rain & storm: random sky flashes (sheet lightning) + bolts striking behind the scenery
+    this.lightningAlpha = Math.max(0, this.lightningAlpha - dt * 3.2);
+    if (isRain) {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.triggerLightning(W, H, isStorm);
+        this.lightningTimer = isStorm ? 3 + Math.random() * 5 : 6 + Math.random() * 11;
+      }
+      for (let k = this.flashQueue.length - 1; k >= 0; k--) {
+        if (this.time >= this.flashQueue[k].at) {
+          this.lightningAlpha = Math.max(this.lightningAlpha, this.flashQueue[k].a);
+          this.flashQueue.splice(k, 1);
+        }
+      }
+      if (this.bolt) {
+        this.bolt.life -= dt;
+        if (this.bolt.life <= 0) this.bolt = null;
+      }
+    } else {
+      this.lightningAlpha = 0;
+      this.flashQueue = [];
+      this.bolt = null;
+    }
+
+    if (weather.windy) {
+      for (const s of this.windStreaks) {
+        s.x += s.speed * dt;
+        if (s.x > W + 40) {
+          s.x = -s.len - 20;
+          s.y = 24 + Math.random() * (H * 0.72);
+        }
+      }
+    }
+
+    if (weather.condition === 'fog') {
+      for (const f of this.fogBands) {
+        f.x += f.speed * dt;
+        if (f.x > W + 40) f.x = -f.w - 30;
+      }
+    }
+
+    // Fireflies
+    for (const ff of this.fireflies) {
+      ff.x += ff.vx * dt;
+      ff.phase += dt * 3;
+      if (ff.x < 20) ff.x = W - 25;
+      if (ff.x > W - 20) ff.x = 25;
+    }
+
+    // Scene-specific updates
+    if (sceneId === 'countryside') {
+      // 8-bird flock flying across the sky
+      this.birdFlock.x += this.birdFlock.dir * this.birdFlock.speed * dt;
+      if (this.birdFlock.dir > 0 && this.birdFlock.x > W + 80) {
+        this.birdFlock.dir = -1;
+        this.birdFlock.y = 28 + Math.random() * 44;
+      } else if (this.birdFlock.dir < 0 && this.birdFlock.x < -80) {
+        this.birdFlock.dir = 1;
+        this.birdFlock.y = 28 + Math.random() * 44;
+      }
+      for (const b of this.birdFlock.birds) {
+        b.phase += dt * 9;
+      }
+
+      for (const ch of this.chickens) {
+        ch.timer -= dt;
+        if (ch.timer <= 0) {
+          ch.peck = !ch.peck;
+          ch.timer = 1.2 + Math.random() * 2.0;
+          if (!ch.peck && Math.random() < 0.6) ch.dir *= -1;
+        }
+        if (!ch.peck) {
+          ch.x += ch.dir * 8 * dt;
+          if (ch.x < 18) { ch.x = 18; ch.dir = 1; }
+          if (ch.x > 82) { ch.x = 82; ch.dir = -1; }
+        }
+      }
+    }
+
+    if (sceneId === 'city') {
+      if (this.train.wait > 0) {
+        this.train.wait -= dt;
+      } else {
+        this.train.x += this.train.dir * 125 * dt;
+        if (this.train.dir > 0 && this.train.x > W + 40) {
+          this.train.dir = -1;
+          this.train.wait = 2.2;
+        } else if (this.train.dir < 0 && this.train.x < -190) {
+          this.train.dir = 1;
+          this.train.wait = 2.2;
+        }
+      }
+      this.updateTraffic(dt, W);
+    }
+
+    if (sceneId === 'beach') {
+      // Large ship sailing across ocean
+      this.ship.x += this.ship.dir * this.ship.speed * dt;
+      if (this.ship.dir > 0 && this.ship.x > W + 70) {
+        this.ship.dir = -1;
+      } else if (this.ship.dir < 0 && this.ship.x < -120) {
+        this.ship.dir = 1;
+      }
+      this.ship.smokeTimer -= dt;
+      if (this.ship.smokeTimer <= 0) {
+        this.ship.smokeTimer = 0.45;
+        this.ship.smokes.push({
+          x: this.ship.x + (this.ship.dir > 0 ? -4 : 4),
+          y: Math.round(H * 0.56) - 18,
+          life: 2.0,
+        });
+      }
+      for (let i = this.ship.smokes.length - 1; i >= 0; i--) {
+        const sm = this.ship.smokes[i];
+        sm.x -= this.ship.dir * 8 * dt;
+        sm.y -= 7 * dt;
+        sm.life -= dt;
+        if (sm.life <= 0) this.ship.smokes.splice(i, 1);
+      }
+
+      // Seagulls gliding in sky
+      for (const g of this.skyGulls) {
+        g.x += g.dir * g.speed * dt;
+        g.phase += dt * 6;
+        if (g.dir > 0 && g.x > W + 24) g.x = -24;
+        if (g.dir < 0 && g.x < -24) g.x = W + 24;
+      }
+
+      // Seagulls walking on beach sand
+      for (const bg of this.beachGulls) {
+        bg.timer -= dt;
+        if (bg.timer <= 0) {
+          bg.peck = !bg.peck;
+          bg.timer = 1.1 + Math.random() * 2.0;
+          if (!bg.peck && Math.random() < 0.55) bg.dir *= -1;
+        }
+        if (!bg.peck) {
+          bg.x += bg.dir * bg.speed * dt;
+          if (bg.x < 70) { bg.x = 70; bg.dir = 1; }
+          if (bg.x > W - 70) { bg.x = W - 70; bg.dir = -1; }
+        }
+      }
+
+      // Crabs scuttling sideways on front beach sand (ปูวิ่งบนชายหาดด้านหน้า)
+      for (const cr of this.crabs) {
+        cr.phase += dt * 18;
+        if (cr.pauseTimer > 0) {
+          cr.pauseTimer -= dt;
+          if (cr.pauseTimer <= 0) {
+            cr.moveTimer = 1.0 + Math.random() * 1.8;
+            if (Math.random() < 0.65) cr.dir *= -1;
+          }
+        } else {
+          cr.x += cr.dir * cr.speed * dt;
+          cr.moveTimer -= dt;
+          if (cr.x < 35) { cr.x = 35; cr.dir = 1; }
+          if (cr.x > W - 35) { cr.x = W - 35; cr.dir = -1; }
+          if (cr.moveTimer <= 0) {
+            cr.pauseTimer = 0.5 + Math.random() * 1.0;
+          }
+        }
+      }
+
+      this.creatureTimer -= dt;
+      if (this.creatureTimer <= 0) {
+        const isWhale = Math.random() < 0.44;
+        const startX = W * (0.20 + Math.random() * 0.60);
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        this.seaCreatures.push({
+          kind: isWhale ? 'whale' : 'dolphin',
+          x: startX,
+          t: 0,
+          duration: isWhale ? 2.7 : 1.7,
+          dir,
+          amp: isWhale ? 48 : 30,
+          span: isWhale ? 64 : 66,
+          splashedStart: false,
+          splashedEnd: false,
+        });
+        if (!isWhale && Math.random() < 0.65) {
+          this.seaCreatures.push({
+            kind: 'dolphin',
+            x: startX - dir * 24,
+            t: -0.25,
+            duration: 1.7,
+            dir,
+            amp: 28,
+            span: 62,
+            splashedStart: false,
+            splashedEnd: false,
+          });
+        }
+        this.creatureTimer = 2.4 + Math.random() * 2.4;
+      }
+
+      const waterLine = Math.round(H * 0.65);
+      for (let i = this.seaCreatures.length - 1; i >= 0; i--) {
+        const c = this.seaCreatures[i];
+        c.t += dt;
+        const u = c.t / c.duration;
+        if (u >= 0.05 && !c.splashedStart) {
+          c.splashedStart = true;
+          this.spawnSeaSplash(c.x, waterLine, c.kind === 'whale' ? 30 : 12);
+        }
+        if (u >= 0.92 && !c.splashedEnd) {
+          c.splashedEnd = true;
+          this.spawnSeaSplash(c.x + c.dir * c.span, waterLine, c.kind === 'whale' ? 34 : 14);
+        }
+        if (u >= 1) {
+          this.seaCreatures.splice(i, 1);
+        }
+      }
+
+      for (let i = this.seaSplashes.length - 1; i >= 0; i--) {
+        const sp = this.seaSplashes[i];
+        sp.vy += 150 * dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        sp.life -= dt;
+        if (sp.life <= 0) this.seaSplashes.splice(i, 1);
+      }
+    }
+
+    if (sceneId === 'mountain') {
+      for (const hb of this.hornbills) {
+        hb.x += hb.dir * hb.speed * dt;
+        hb.phase += dt * 7;
+        if (hb.dir > 0 && hb.x > W + 34) {
+          hb.x = -34;
+          hb.y = 26 + Math.random() * 44;
+        } else if (hb.dir < 0 && hb.x < -34) {
+          hb.x = W + 34;
+          hb.y = 26 + Math.random() * 44;
+        }
+      }
+      for (const el of this.elephants) {
+        el.x += el.dir * el.speed * dt;
+        el.phase += dt * 2.6;
+        if (el.x < 55) { el.x = 55; el.dir = 1; }
+        if (el.x > W - 55) { el.x = W - 55; el.dir = -1; }
+      }
+      for (const d of this.deer) {
+        d.grazeTimer -= dt;
+        if (d.grazeTimer <= 0) {
+          d.grazing = !d.grazing;
+          d.grazeTimer = d.grazing ? (1.5 + Math.random() * 2.5) : (2.2 + Math.random() * 3.0);
+          if (!d.grazing && Math.random() < 0.4) d.dir *= -1;
+        }
+        if (!d.grazing) {
+          d.x += d.dir * d.speed * dt;
+          d.phase += dt * 5;
+          if (d.x < 30) { d.x = 30; d.dir = 1; }
+          if (d.x > W - 30) { d.x = W - 30; d.dir = -1; }
+        }
+      }
+    }
+
+    if (sceneId === 'seven') {
+      this.updateTrash(dt, W);
+      if (this.doorOpenTimer > 0) this.doorOpenTimer = Math.max(0, this.doorOpenTimer - dt);
+      this.shopperSpawnTimer -= dt;
+      if (this.shopperSpawnTimer <= 0 && this.shoppers.length < 3) {
+        const doorX = Math.round(W * 0.50);
+        const shirts = ['#5ab8ff', '#ff876b', '#8cd977', '#e5a8ff'];
+        this.shoppers.push({
+          x: doorX,
+          exitStage: 0, // 0: stepping forward out of door, 1: walking away on sidewalk
+          progress: 0,
+          dir: Math.random() < 0.5 ? 1 : -1,
+          speed: 24 + Math.random() * 8,
+          shirt: shirts[Math.floor(Math.random() * shirts.length)],
+          pants: '#28324a',
+          bagColor: Math.random() < 0.5 ? '#ffffff' : '#ff9944',
+        });
+        this.doorOpenTimer = 1.6;
+        this.shopperSpawnTimer = 3.2 + Math.random() * 3.0;
+      }
+
+      for (let i = this.shoppers.length - 1; i >= 0; i--) {
+        const s = this.shoppers[i];
+        if (s.exitStage === 0) {
+          s.progress += dt * 1.4;
+          if (s.progress >= 1) {
+            s.exitStage = 1;
+          }
+        } else {
+          s.x += s.dir * s.speed * dt;
+          if (s.x < -30 || s.x > W + 30) {
+            this.shoppers.splice(i, 1);
+          }
+        }
+      }
+
+      for (const p of this.pedestrians) {
+        p.x += p.dir * p.speed * dt;
+        if (p.dir > 0 && p.x > W + 24) p.x = -24;
+        if (p.dir < 0 && p.x < -24) p.x = W + 24;
+      }
+
+      // Win-Motorcycle Taxi passing every 30s randomly left or right
+      if (this.motoTaxi) {
+        this.motoTaxi.x += this.motoTaxi.dir * this.motoTaxi.speed * dt;
+        if (
+          (this.motoTaxi.dir > 0 && this.motoTaxi.x > W + 60) ||
+          (this.motoTaxi.dir < 0 && this.motoTaxi.x < -60)
+        ) {
+          this.motoTaxi = null;
+          this.motoTimer = 30.0;
+        }
+      } else {
+        this.motoTimer -= dt;
+        if (this.motoTimer <= 0) {
+          const dir = Math.random() < 0.5 ? 1 : -1;
+          this.motoTaxi = {
+            x: dir > 0 ? -45 : W + 45,
+            dir,
+            speed: 145,
+          };
+        }
+      }
+    }
+  }
+
+
+  // =========================================================================
+  // NEW: sprites, lightning, garbage truck, traffic light + vehicles
+  // =========================================================================
+  async loadSprites() {
+    const files = {
+      truck: 'sprites/garbage-truck.png',
+      bags: 'sprites/garbage-bags.png',
+      'light-red': 'sprites/traffic-light-red.png',
+      'light-yellow': 'sprites/traffic-light-yellow.png',
+      'light-green': 'sprites/traffic-light-green.png',
+    };
+    await Promise.all(Object.entries(files).map(([k, u]) =>
+      loadImage(u).then((img) => { this.sprites[k] = img; }).catch(() => { this.sprites[k] = null; })
+    ));
+  }
+
+  // sprite darkened for evening / night
+  tintedSprite(key, phaseId) {
+    const img = this.sprites[key];
+    if (!img) return null;
+    if (phaseId === 'day') return img;
+    const color = phaseId === 'night' ? 'rgba(8, 14, 40, 0.5)' : 'rgba(150, 70, 40, 0.22)';
+    const ck = `${key}|${phaseId}`;
+    let c = this.tintCache.get(ck);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const cx = c.getContext('2d');
+      cx.drawImage(img, 0, 0);
+      cx.globalCompositeOperation = 'source-atop';
+      cx.fillStyle = color;
+      cx.fillRect(0, 0, c.width, c.height);
+      this.tintCache.set(ck, c);
+    }
+    return c;
+  }
+
+  triggerLightning(W, H, storm) {
+    const horizonY = Math.round(H * 0.56);
+    const strike = Math.random() < (storm ? 0.7 : 0.5);
+    this.lightningAlpha = 0.9;
+    this.flashQueue = [{ at: this.time + 0.1 + Math.random() * 0.06, a: 0.62 }];
+    if (Math.random() < 0.5) this.flashQueue.push({ at: this.time + 0.24 + Math.random() * 0.08, a: 0.8 });
+    if (!strike) { this.bolt = null; return; }
+    let bx = 50 + Math.random() * (W - 100);
+    let by = 0;
+    const pts = [[bx, by]];
+    let branch = null;
+    while (by < horizonY + 6) {
+      by += 12 + Math.random() * 12;
+      bx += (Math.random() - 0.5) * 24;
+      pts.push([bx, by]);
+      if (!branch && pts.length === 4) {
+        branch = [[bx, by], [bx + (Math.random() < 0.5 ? -1 : 1) * (10 + Math.random() * 10), by + 14], [bx + (Math.random() - 0.5) * 30, by + 28]];
+      }
+    }
+    this.bolt = { pts, branch, life: 0.4, total: 0.4 };
+  }
+
+  drawBolt(ctx) {
+    const b = this.bolt;
+    if (!b) return;
+    const flick = Math.floor(b.life * 36) % 2 === 0 ? 1 : 0.55;
+    const a = Math.min(1, (b.life / b.total) * 1.8) * flick;
+    const trace = (pts) => {
+      ctx.beginPath();
+      ctx.moveTo(Math.round(pts[0][0]), Math.round(pts[0][1]));
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(Math.round(pts[i][0]), Math.round(pts[i][1]));
+      ctx.stroke();
+    };
+    ctx.lineJoin = 'miter';
+    ctx.strokeStyle = `rgba(190, 215, 255, ${(0.35 * a).toFixed(2)})`;
+    ctx.lineWidth = 5;
+    trace(b.pts);
+    ctx.strokeStyle = `rgba(255, 251, 209, ${a.toFixed(2)})`;
+    ctx.lineWidth = 2;
+    trace(b.pts);
+    if (b.branch) {
+      ctx.lineWidth = 1;
+      trace(b.branch);
+    }
+  }
+
+  // ---- Seven: garbage pile & truck ----
+  startTrashCycle() {
+    this.trash.present = true;
+    this.trash.pending = true;
+    this.trash.delay = 4 + Math.random() * 5;
+    this.trash.truck = null;
+  }
+
+  trashPileX(W) {
+    return Math.round(W * 0.36);
+  }
+
+  updateTrash(dt, W) {
+    const tr = this.trash;
+    const img = this.sprites.truck;
+    const tw = img ? img.width : 172;
+    if (!tr.truck) {
+      if (tr.pending) {
+        tr.delay -= dt;
+        if (tr.delay <= 0) {
+          const dir = Math.random() < 0.5 ? 1 : -1;
+          tr.truck = {
+            dir,
+            x: dir > 0 ? -tw / 2 - 10 : W + tw / 2 + 10,
+            state: 'in',
+            t: 0,
+            speed: 0,
+          };
+        }
+      }
+      return;
+    }
+    const tk = tr.truck;
+    const stopX = this.trashPileX(W);
+    if (tk.state === 'in') {
+      const dist = Math.abs(stopX - tk.x);
+      tk.speed = Math.min(115, 18 + dist * 2.4);
+      tk.x += tk.dir * tk.speed * dt;
+      if ((tk.dir > 0 && tk.x >= stopX) || (tk.dir < 0 && tk.x <= stopX) || dist <= 1.5) {
+        tk.x = stopX;
+        tk.state = 'stop';
+        tk.t = 0;
+        tk.speed = 0;
+      }
+    } else if (tk.state === 'stop') {
+      tk.t += dt;
+      if (tk.t >= 0.9) tr.present = false;   // pile is hidden behind the truck, then gone
+      if (tk.t >= 2.0) { tk.state = 'out'; tk.t = 0; }
+    } else {
+      tk.t += dt;
+      tk.speed = Math.min(115, 15 + tk.t * 70);
+      tk.x += tk.dir * tk.speed * dt;
+      if (tk.x > W + tw / 2 + 12 || tk.x < -tw / 2 - 12) {
+        tr.truck = null;
+        tr.pending = false;
+      }
+    }
+  }
+
+  // drawn AFTER the pets so the truck passes in front of them
+  drawForeground(ctx, W, H, sceneId, phaseId) {
+    if (sceneId !== 'seven') return;
+    const tk = this.trash.truck;
+    const spr = this.tintedSprite('truck', phaseId);
+    if (!tk || !spr) return;
+    const w = this.sprites.truck.width;
+    const h = this.sprites.truck.height;
+    const idle = tk.state === 'stop' ? (Math.floor(this.time * 14) % 2) : 0;
+    const bottom = H - 6 - idle;
+    ctx.save();
+    ctx.translate(Math.round(tk.x), Math.round(bottom));
+    if (tk.dir < 0) ctx.scale(-1, 1);
+    // shadow
+    ctx.fillStyle = 'rgba(8, 10, 18, 0.35)';
+    ctx.fillRect(-Math.round(w / 2) + 6, -1, w - 12, 3);
+    ctx.drawImage(spr, -Math.round(w / 2), -h);
+    ctx.restore();
+  }
+
+  // ---- City: traffic light ----
+  updateTrafficLight(dt) {
+    const L = this.light;
+    L.timer -= dt;
+    if (L.timer > 0) return;
+    if (L.state === 'green') {
+      L.state = 'yellow';
+      L.timer = 2.5;
+    } else if (L.state === 'yellow') {
+      L.state = 'red';
+      L.timer = 20 + Math.random() * 6;
+    } else {
+      L.state = 'green';
+      L.timer = [600, 900, 1200][Math.floor(Math.random() * 3)]; // next red in 10 / 15 / 20 min
+    }
+  }
+
+  forceRedLight() {
+    if (this.light.state === 'green') this.light.timer = 0;
+  }
+
+  crosswalkX(W) {
+    return Math.round(W * 0.40);
+  }
+
+  makeVehicles(W) {
+    const mk = (kind, lane, x, color) => {
+      const v = { kind, lane, x, cur: 0, wait: 0, color: color || '#ff5c93' };
+      this.configureVehicle(v);
+      v.cur = v.cruise;
+      return v;
+    };
+    return [
+      mk('taxi', 0, 110, '#ff5c93'),
+      mk('bus', 0, -70),
+      mk('moto', 0, 330),
+      mk('taxi', 1, 350, '#45c466'),
+      mk('ambulance', 1, 575),
+      mk('moto', 1, 190),
+    ];
+  }
+
+  configureVehicle(v) {
+    const spec = {
+      taxi: { w: 26, cruise: 58 },
+      moto: { w: 16, cruise: 78 },
+      bus: { w: 46, cruise: 42 },
+      ambulance: { w: 32, cruise: 74 },
+    }[v.kind];
+    v.w = spec.w;
+    v.cruise = spec.cruise * (0.92 + Math.random() * 0.16);
+    v.rider = ['#4c9be8', '#f0786c', '#f2c75c', '#58c27d'][Math.floor(Math.random() * 4)];
+  }
+
+  respawnVehicle(v, W) {
+    const pool = ['taxi', 'taxi', 'taxi', 'moto', 'moto', 'moto', 'bus', 'bus', 'ambulance'];
+    v.kind = pool[Math.floor(Math.random() * pool.length)];
+    v.color = ['#ff5c93', '#45c466', '#ffb02e', '#4aa3f0'][Math.floor(Math.random() * 4)];
+    this.configureVehicle(v);
+    v.cur = 0;
+    v.wait = 0.3 + Math.random() * 1.2;
+    v.x = v.lane === 0 ? -400 : W + 400;
+  }
+
+  updateTraffic(dt, W) {
+    const BRAKE = 90;
+    const MIN_GAP = 5;
+    const cw = this.crosswalkX(W);
+    const stopR = cw - 3;   // right-moving cars stop with their front here
+    const stopL = cw + 33;  // left-moving cars stop with their front here
+    const L = this.light;
+
+    for (let lane = 0; lane < 2; lane++) {
+      const dir = lane === 0 ? 1 : -1;
+      const list = this.vehicles.filter((v) => v.lane === lane);
+
+      // waiting (off-screen) vehicles: try to enter once the entry spot is clear
+      for (const v of list) {
+        if (v.wait <= 0) continue;
+        v.wait -= dt;
+        if (v.wait > 0) continue;
+        const sx = dir > 0 ? -v.w / 2 - 4 - Math.random() * 30 : W + v.w / 2 + 4 + Math.random() * 30;
+        const clear = list.every((o) => o === v || o.wait > 0 || Math.abs(o.x - sx) > (o.w + v.w) / 2 + 12);
+        if (clear) { v.x = sx; v.cur = v.cruise * 0.6; } else { v.wait = 0.6; }
+      }
+
+      const active = list.filter((v) => v.wait <= 0);
+      active.sort((a, b) => (dir > 0 ? b.x - a.x : a.x - b.x)); // front-most first
+
+      for (let i = 0; i < active.length; i++) {
+        const v = active[i];
+        const half = v.w / 2;
+        let target = v.cruise;
+
+        const ahead = i > 0 ? active[i - 1] : null;
+        if (ahead) {
+          const gap = dir > 0
+            ? (ahead.x - ahead.w / 2) - (v.x + half)
+            : (v.x - half) - (ahead.x + ahead.w / 2);
+          target = Math.min(target, Math.sqrt(2 * BRAKE * Math.max(0, gap - MIN_GAP)));
+        }
+
+        if (L.state !== 'green') {
+          const front = dir > 0 ? v.x + half : v.x - half;
+          const dLine = dir > 0 ? stopR - front : front - stopL;
+          if (dLine >= -0.5) {
+            const mayGo = L.state === 'yellow' && dLine < 14; // too close to stop: run the yellow
+            if (!mayGo) target = Math.min(target, Math.sqrt(2 * BRAKE * Math.max(0, dLine)));
+          }
+        }
+
+        if (v.cur > target) v.cur = Math.max(target, v.cur - 160 * dt);
+        else v.cur = Math.min(target, v.cur + 55 * dt);
+        v.x += dir * v.cur * dt;
+
+        if ((dir > 0 && v.x - half > W + 20) || (dir < 0 && v.x + half < -20)) {
+          this.respawnVehicle(v, W);
+        }
+      }
+    }
+  }
+
+  drawVehicle(ctx, v, bottomY, lightsOn, isNight) {
+    const dir = v.lane === 0 ? 1 : -1;
+    const stopped = v.cur < 8;
+    ctx.save();
+    ctx.translate(Math.round(v.x), bottomY);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    const beam = (len, y) => {
+      if (!lightsOn) return;
+      ctx.fillStyle = 'rgba(255, 242, 155, 0.26)';
+      ctx.fillRect(Math.round(v.w / 2), y, len, 6);
+    };
+    const tail = (y) => {
+      ctx.fillStyle = stopped ? '#ff3b3b' : '#a32a2a';
+      ctx.fillRect(-Math.round(v.w / 2), y, 2, 2);
+    };
+
+    if (v.kind === 'taxi') {
+      beam(18, -9);
+      ctx.fillStyle = v.color; ctx.fillRect(-13, -9, 26, 7); ctx.fillRect(-8, -14, 15, 5);
+      ctx.fillStyle = isNight ? '#a3d8ff' : '#96d7f5';
+      ctx.fillRect(-6, -13, 5, 3); ctx.fillRect(0, -13, 5, 3);
+      ctx.fillStyle = '#ffe46b'; ctx.fillRect(-3, -16, 5, 2);
+      ctx.fillStyle = '#11141c'; ctx.fillRect(-9, -3, 4, 3); ctx.fillRect(5, -3, 4, 3);
+      ctx.fillStyle = '#fff4b0'; ctx.fillRect(12, -8, 1, 2);
+      tail(-8);
+    } else if (v.kind === 'moto') {
+      beam(14, -8);
+      ctx.fillStyle = '#12151f'; ctx.fillRect(-8, -5, 5, 5); ctx.fillRect(3, -5, 5, 5);
+      ctx.fillStyle = '#8b95ad'; ctx.fillRect(-7, -4, 2, 2); ctx.fillRect(4, -4, 2, 2);
+      ctx.fillStyle = '#cc2d35'; ctx.fillRect(-5, -8, 10, 3); ctx.fillRect(3, -11, 3, 6);
+      ctx.fillStyle = v.rider; ctx.fillRect(-3, -14, 5, 6);
+      ctx.fillStyle = '#2b344f'; ctx.fillRect(-2, -18, 5, 4);
+      ctx.fillStyle = '#99d9f5'; ctx.fillRect(2, -17, 2, 2);
+      ctx.fillStyle = '#fff59e'; ctx.fillRect(7, -9, 1, 2);
+      tail(-8);
+    } else if (v.kind === 'ambulance') {
+      beam(20, -9);
+      ctx.fillStyle = '#f4f7fb'; ctx.fillRect(-16, -15, 22, 12); ctx.fillRect(6, -12, 10, 9);
+      ctx.fillStyle = '#e0292f'; ctx.fillRect(-16, -8, 32, 2);
+      ctx.fillRect(-5, -13, 2, 6); ctx.fillRect(-7, -11, 6, 2);
+      ctx.fillStyle = '#6fb4e6'; ctx.fillRect(10, -11, 5, 4);
+      const flashRed = Math.sin(this.time * 12) > 0;
+      ctx.fillStyle = flashRed ? '#ff2a2a' : '#3a2a30'; ctx.fillRect(-4, -18, 4, 3);
+      ctx.fillStyle = flashRed ? '#2a3a66' : '#3a7bff'; ctx.fillRect(1, -18, 4, 3);
+      if (isNight) {
+        ctx.fillStyle = flashRed ? 'rgba(255, 60, 60, 0.18)' : 'rgba(70, 120, 255, 0.18)';
+        ctx.fillRect(-14, -22, 20, 10);
+      }
+      ctx.fillStyle = '#11141c'; ctx.fillRect(-12, -4, 5, 4); ctx.fillRect(7, -4, 5, 4);
+      ctx.fillStyle = '#fff4b0'; ctx.fillRect(15, -7, 1, 2);
+      tail(-7);
+    } else {
+      beam(22, -8);
+      ctx.fillStyle = '#f0e6d2'; ctx.fillRect(-23, -17, 46, 14);
+      ctx.fillStyle = '#d8372f'; ctx.fillRect(-23, -7, 46, 4);
+      ctx.fillStyle = '#2a63b8'; ctx.fillRect(-23, -9, 46, 2);
+      ctx.fillStyle = isNight ? '#ffe985' : '#6fb4e6';
+      for (let k = 0; k < 5; k++) ctx.fillRect(-20 + k * 8, -15, 6, 5);
+      ctx.fillStyle = isNight ? '#ffe985' : '#4a8cc7'; ctx.fillRect(17, -15, 5, 7);
+      ctx.fillStyle = '#11141c'; ctx.fillRect(-15, -4, 6, 4); ctx.fillRect(9, -4, 6, 4);
+      ctx.fillStyle = '#fff4b0'; ctx.fillRect(22, -7, 1, 2);
+      tail(-6);
+    }
+    ctx.restore();
+  }
+
+  drawCrosswalkAndVehicles(ctx, W, streetTop, phaseId) {
+    const isNight = phaseId === 'night';
+    const lightsOn = phaseId !== 'day';
+    const cw = this.crosswalkX(W);
+    // zebra crossing
+    ctx.fillStyle = isNight ? 'rgba(210, 215, 230, 0.55)' : 'rgba(245, 245, 245, 0.8)';
+    for (let k = 0; k < 6; k++) ctx.fillRect(cw + k * 5, streetTop + 1, 3, 26);
+    for (const lane of [0, 1]) {
+      const bottom = streetTop + (lane === 0 ? 15 : 27);
+      for (const v of this.vehicles) {
+        if (v.lane !== lane || v.wait > 0) continue;
+        this.drawVehicle(ctx, v, bottom, lightsOn, isNight);
+      }
+    }
+  }
+
+  drawTrafficLight(ctx, W, groundY, phaseId) {
+    const key = `light-${this.light.state}`;
+    const spr = this.tintedSprite(key, phaseId);
+    if (!spr) return;
+    const poleX = this.crosswalkX(W) + 15;
+    const x = poleX - 11;                 // pole sits ~11px from the sprite's left edge
+    const y = groundY - 3 - this.sprites[key].height;
+    ctx.drawImage(spr, x, y);
+  }
+
+  spawnSeaSplash(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      this.seaSplashes.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y - 1,
+        vx: (Math.random() - 0.5) * 44,
+        vy: -38 - Math.random() * 44,
+        life: 0.45 + Math.random() * 0.35,
+      });
+    }
+  }
+
+  draw(ctx, W, H, sceneId, phaseId, weather) {
+    const horizonY = Math.round(H * 0.56);
+    const groundY = Math.round(H * 0.84);
+
+    // 1. Sky + Sun/Moon/Stars
+    this.drawSky(ctx, W, H, horizonY, phaseId, weather);
+
+    // 2. Clouds (behind mountains/buildings for depth)
+    this.drawClouds(ctx, W, phaseId, weather);
+    this.drawBolt(ctx);
+
+    // 3. Scene Landscape + Scene Characters
+    switch (sceneId) {
+      case 'countryside':
+        this.drawCountryside(ctx, W, H, horizonY, groundY, phaseId, weather);
+        break;
+      case 'city':
+        this.drawCity(ctx, W, H, horizonY, groundY, phaseId);
+        break;
+      case 'beach':
+        this.drawBeach(ctx, W, H, horizonY, groundY, phaseId, weather);
+        break;
+      case 'mountain':
+        this.drawMountain(ctx, W, H, horizonY, groundY, phaseId, weather);
+        break;
+      case 'seven':
+        this.drawSeven(ctx, W, H, horizonY, groundY, phaseId);
+        break;
+      default:
+        this.drawCountryside(ctx, W, H, horizonY, groundY, phaseId, weather);
+    }
+
+    // 4. Foreground Atmospheric Effects (PM2.5 haze, Fog, Rain, Lightning, Wind)
+    this.drawAtmosphere(ctx, W, H, phaseId, weather);
+
+    return { horizonY, groundY };
+  }
+
+  drawSky(ctx, W, H, horizonY, phaseId, weather) {
+    let bands;
+    if (phaseId === 'day') {
+      bands = ['#64bce8', '#83cdf0', '#a3ddf6', '#c6edfb', '#dff5fe'];
+    } else if (phaseId === 'evening') {
+      bands = ['#2d3566', '#5c467d', '#9e5375', '#df7756', '#f7a959', '#fde085'];
+    } else {
+      bands = ['#0a0f24', '#101836', '#17234a', '#1f305e', '#283d70'];
+    }
+
+    const skyH = horizonY + 12;
+    const bandH = Math.ceil(skyH / bands.length);
+    for (let i = 0; i < bands.length; i++) {
+      ctx.fillStyle = bands[i];
+      ctx.fillRect(0, i * bandH, W, bandH + 1);
+    }
+
+    // Rain/storm overcast tint
+    if (weather.condition === 'rain' || weather.condition === 'thunderstorm') {
+      ctx.fillStyle = phaseId === 'night' ? 'rgba(8, 12, 24, 0.42)' : 'rgba(34, 46, 72, 0.45)';
+      ctx.fillRect(0, 0, W, skyH);
+    } else if (weather.condition === 'cloudy') {
+      ctx.fillStyle = phaseId === 'night' ? 'rgba(14, 20, 38, 0.2)' : 'rgba(150, 170, 195, 0.18)';
+      ctx.fillRect(0, 0, W, skyH);
+    }
+
+    // Lightning: the whole sky flashes
+    if (this.lightningAlpha > 0.02) {
+      ctx.fillStyle = `rgba(232, 242, 255, ${(this.lightningAlpha * 0.6).toFixed(2)})`;
+      ctx.fillRect(0, 0, W, skyH);
+    }
+
+    // Stars & Moon at night
+    if (phaseId === 'night' && weather.condition !== 'thunderstorm') {
+      const starDim = weather.condition === 'cloudy' || weather.condition === 'rain' ? 0.35 : 1;
+      for (const s of this.stars) {
+        const twinkle = 0.55 + 0.45 * Math.sin(this.time * 2.5 + s.phase);
+        const alpha = (twinkle * starDim).toFixed(2);
+        ctx.fillStyle = `rgba(255, 248, 214, ${alpha})`;
+        ctx.fillRect(s.x, s.y, 1, 1);
+        if (s.big && twinkle > 0.78) {
+          ctx.fillRect(s.x - 1, s.y, 3, 1);
+          ctx.fillRect(s.x, s.y - 1, 1, 3);
+        }
+      }
+
+      // Moon
+      if (weather.condition !== 'rain') {
+        const mx = Math.round(W * 0.78);
+        const my = 38;
+        drawCirclePx(ctx, mx, my, 13, 'rgba(255, 246, 196, 0.18)');
+        drawCirclePx(ctx, mx, my, 9, '#fff5c8');
+        drawCirclePx(ctx, mx - 3, my - 2, 7, '#141e3f'); // Crescent carve
+      }
+    }
+
+    // Sun during day & evening (when not raining/stormy)
+    if (phaseId !== 'night' && weather.condition !== 'rain' && weather.condition !== 'thunderstorm') {
+      if (phaseId === 'day') {
+        const sx = Math.round(W * 0.22);
+        const sy = 40;
+        drawCirclePx(ctx, sx, sy, 16, 'rgba(255, 244, 175, 0.28)');
+        drawCirclePx(ctx, sx, sy, 10, '#ffe885');
+        drawCirclePx(ctx, sx, sy, 7, '#fff7c4');
+      } else {
+        // Large warm sunset sun sitting near horizon!
+        const sx = Math.round(W * 0.50);
+        const sy = horizonY - 10;
+        drawCirclePx(ctx, sx, sy, 32, 'rgba(255, 162, 70, 0.22)');
+        drawCirclePx(ctx, sx, sy, 23, '#f26029');
+        drawCirclePx(ctx, sx, sy, 18, '#ff7b3b');
+      }
+    }
+  }
+
+  drawClouds(ctx, W, phaseId, weather) {
+    let count = 4;
+    if (weather.condition === 'cloudy') count = 7;
+    if (weather.condition === 'rain' || weather.condition === 'thunderstorm') count = 8;
+
+    let mainColor = '#ffffff';
+    let shadeColor = '#dcecf7';
+    if (phaseId === 'evening') {
+      mainColor = '#f5b28c';
+      shadeColor = '#b86878';
+    } else if (phaseId === 'night') {
+      mainColor = '#33446e';
+      shadeColor = '#212e4f';
+    }
+    if (weather.condition === 'rain' || weather.condition === 'thunderstorm') {
+      mainColor = phaseId === 'night' ? '#242c44' : '#586480';
+      shadeColor = phaseId === 'night' ? '#161b2b' : '#3a4359';
+    }
+
+    for (let i = 0; i < count; i++) {
+      const c = this.clouds[i % this.clouds.length];
+      const cx = Math.round(c.x);
+      const cy = Math.round(c.y);
+      const w = c.w;
+      ctx.fillStyle = shadeColor;
+      ctx.fillRect(cx, cy + 5, w, 6);
+      ctx.fillStyle = mainColor;
+      ctx.fillRect(cx + 3, cy + 3, w - 6, 6);
+      ctx.fillRect(cx + 8, cy, Math.round(w * 0.55), 5);
+      ctx.fillRect(cx + Math.round(w * 0.35), cy - 2, Math.round(w * 0.36), 5);
+    }
+  }
+
+  // =========================================================================
+  // SCENE 1: COUNTRYSIDE (ทุ่งนาชนบท) - Inspired by user's Day/Evening refs
+  // =========================================================================
+  drawCountryside(ctx, W, H, horizonY, groundY, phaseId, weather) {
+    const isEve = phaseId === 'evening';
+    const isNight = phaseId === 'night';
+
+    // Flock of 8 birds flying across the sky (ฝูงนก 8 ตัวบินบนท้องฟ้า)
+    const birdColor = isNight ? '#58678a' : isEve ? '#3a2b3d' : '#2f3d4f';
+    for (const b of this.birdFlock.birds) {
+      const bx = Math.round(this.birdFlock.x + b.dx * this.birdFlock.dir);
+      const by = Math.round(this.birdFlock.y + b.dy + Math.sin(b.phase * 0.6) * 2);
+      const flap = Math.round(Math.sin(b.phase) * 2);
+      ctx.fillStyle = birdColor;
+      ctx.fillRect(bx - 1, by, 3, 2); // body
+      ctx.fillRect(bx - 4, by - flap, 3, 1); // left wing
+      ctx.fillRect(bx + 2, by - flap, 3, 1); // right wing
+    }
+
+    // Distant mountain range
+    const mtFar = isNight ? '#1b2645' : isEve ? '#4e4d7a' : '#6f9ec4';
+    const mtNear = isNight ? '#151f36' : isEve ? '#3b3c66' : '#5b8ab3';
+    drawPolygonPx(ctx, [
+      [0, horizonY],
+      [0, horizonY - 20],
+      [Math.round(W * 0.14), horizonY - 34],
+      [Math.round(W * 0.28), horizonY - 28],
+      [Math.round(W * 0.42), horizonY - 35],
+      [Math.round(W * 0.58), horizonY - 46],
+      [Math.round(W * 0.74), horizonY - 30],
+      [Math.round(W * 0.89), horizonY - 32],
+      [W, horizonY - 22],
+      [W, horizonY],
+    ], mtFar);
+
+    drawPolygonPx(ctx, [
+      [0, horizonY],
+      [0, horizonY - 12],
+      [Math.round(W * 0.10), horizonY - 24],
+      [Math.round(W * 0.24), horizonY - 16],
+      [Math.round(W * 0.48), horizonY - 14],
+      [Math.round(W * 0.62), horizonY - 36],
+      [Math.round(W * 0.82), horizonY - 20],
+      [W, horizonY - 14],
+      [W, horizonY],
+    ], mtNear);
+
+    // Distant rounded forest tree-line mounds
+    const treeBg = isNight ? '#132421' : isEve ? '#2d4728' : '#4a8540';
+    const treeFg = isNight ? '#192e27' : isEve ? '#3b5c30' : '#5fa34b';
+    ctx.fillStyle = treeBg;
+    ctx.fillRect(0, horizonY - 10, W, 12);
+    for (let x = 0; x < W + 20; x += 22) {
+      drawCirclePx(ctx, x, horizonY - 8, 12, treeFg);
+    }
+
+    // Rice Paddy Base
+    const paddyBg = isNight ? '#183324' : isEve ? '#4d6b26' : '#4aa338';
+    const paddyStrip = isNight ? '#1d3d29' : isEve ? '#5f7e2d' : '#58b843';
+    const bundColor = isNight ? '#3d3024' : isEve ? '#8f5a30' : '#b88246';
+
+    ctx.fillStyle = paddyBg;
+    ctx.fillRect(0, horizonY, W, groundY - horizonY + 4);
+
+    // Alternating paddy depth bands
+    const paddyH = groundY - horizonY;
+    for (let i = 0; i < 4; i++) {
+      const y0 = horizonY + Math.round((i * paddyH) / 4);
+      ctx.fillStyle = i % 2 === 0 ? paddyBg : paddyStrip;
+      ctx.fillRect(0, y0, W, Math.ceil(paddyH / 4));
+    }
+
+    // Horizontal & perspective diagonal bunds (คันนา)
+    ctx.fillStyle = bundColor;
+    for (const frac of [0.18, 0.46, 0.74]) {
+      ctx.fillRect(0, horizonY + Math.round(paddyH * frac), W, 3);
+    }
+    for (const topFrac of [0.34, 0.68]) {
+      const xTop = Math.round(W * topFrac);
+      const xBot = Math.round(W * (topFrac + (topFrac < 0.5 ? -0.07 : 0.09)));
+      drawPolygonPx(ctx, [
+        [xTop, horizonY],
+        [xTop + 4, horizonY],
+        [xBot + 6, groundY],
+        [xBot, groundY],
+      ], bundColor);
+    }
+
+    // Swaying rice tufts across paddies
+    const sway = Math.round(Math.sin(this.time * (weather.windy ? 5 : 2.2)));
+    const tuftColor = isNight ? '#2c5937' : isEve ? '#7ea339' : '#76d453';
+    ctx.fillStyle = tuftColor;
+    for (let row = 0; row < 5; row++) {
+      const ty = horizonY + 6 + Math.round((row * (paddyH - 12)) / 5);
+      for (let tx = 8; tx < W - 8; tx += 14) {
+        ctx.fillRect(tx + sway, ty, 1, 3);
+        ctx.fillRect(tx + 3 + sway, ty + 1, 1, 2);
+      }
+    }
+
+    // Left details: Chicken coop, small red torii gate, trees & pecking chickens
+    const coopX = 24;
+    const coopY = horizonY - 12;
+    ctx.fillStyle = isNight ? '#3b2920' : '#7a5136';
+    ctx.fillRect(coopX, coopY, 20, 12);
+    drawPolygonPx(ctx, [[coopX - 3, coopY], [coopX + 10, coopY - 8], [coopX + 23, coopY]], isNight ? '#281d18' : '#573927');
+    ctx.fillStyle = '#1b1414';
+    ctx.fillRect(coopX + 7, coopY + 5, 5, 7);
+
+    // Red gate / shrine accent
+    const gateX = 56;
+    const gateY = horizonY - 16;
+    ctx.fillStyle = isNight ? '#6e2824' : '#c94336';
+    ctx.fillRect(gateX, gateY, 3, 16);
+    ctx.fillRect(gateX + 16, gateY, 3, 16);
+    ctx.fillRect(gateX - 3, gateY, 25, 3);
+    ctx.fillRect(gateX - 1, gateY + 5, 21, 2);
+
+    // Chickens pecking
+    for (const ch of this.chickens) {
+      const cx = Math.round(ch.x);
+      const cy = horizonY - 1;
+      ctx.fillStyle = '#fff8e8';
+      ctx.fillRect(cx, cy - 3, 4, 3);
+      ctx.fillStyle = '#e84c3d';
+      ctx.fillRect(cx + (ch.dir > 0 ? 3 : 0), cy - 4, 1, 1);
+      ctx.fillStyle = '#f2b63d';
+      ctx.fillRect(cx + (ch.dir > 0 ? 4 : -1), cy - (ch.peck ? 1 : 2), 1, 1);
+    }
+
+    // Right side: Wooden farmhouse + vegetable beds
+    const houseX = Math.round(W * 0.74);
+    const houseY = horizonY - 20;
+    // House body
+    ctx.fillStyle = isNight ? '#3d2a1f' : isEve ? '#785035' : '#966947';
+    ctx.fillRect(houseX, houseY, 54, 22);
+    // Roof
+    drawPolygonPx(ctx, [
+      [houseX - 6, houseY + 1],
+      [houseX + 10, houseY - 15],
+      [houseX + 44, houseY - 15],
+      [houseX + 60, houseY + 1],
+    ], isNight ? '#2b1e18' : isEve ? '#5c3c29' : '#7a5236');
+    ctx.fillStyle = isNight ? '#3d2a20' : '#a8764f';
+    ctx.fillRect(houseX + 10, houseY - 15, 34, 3);
+    // Door & window
+    ctx.fillStyle = '#241812';
+    ctx.fillRect(houseX + 10, houseY + 8, 9, 14);
+    // Glowing window in evening / night
+    const winLit = isEve || isNight;
+    ctx.fillStyle = winLit ? '#ffd86b' : '#413227';
+    ctx.fillRect(houseX + 27, houseY + 8, 16, 8);
+    if (winLit) {
+      ctx.fillStyle = 'rgba(255, 212, 92, 0.25)';
+      ctx.fillRect(houseX + 23, houseY + 5, 24, 15);
+      // Porch lantern
+      drawCirclePx(ctx, houseX + 3, houseY + 13, 6, 'rgba(255, 210, 96, 0.28)');
+      ctx.fillStyle = '#ffe98c';
+      ctx.fillRect(houseX + 2, houseY + 12, 2, 3);
+    }
+    // Garden bed
+    ctx.fillStyle = isNight ? '#2b2019' : '#63432b';
+    ctx.fillRect(houseX - 28, horizonY - 3, 24, 5);
+    ctx.fillStyle = isNight ? '#2a5934' : '#58b346';
+    for (let gx = houseX - 26; gx < houseX - 6; gx += 5) {
+      ctx.fillRect(gx, horizonY - 6, 3, 4);
+    }
+
+    // Utility poles & sagging power wires
+    const poleXs = [Math.round(W * 0.30), Math.round(W * 0.62), Math.round(W * 0.94)];
+    const poleTop = horizonY - 36;
+    ctx.fillStyle = isNight ? '#2d2019' : '#5e402c';
+    for (const px of poleXs) {
+      ctx.fillRect(px, poleTop, 3, 38);
+      ctx.fillRect(px - 3, poleTop + 4, 9, 2);
+      if (isEve || isNight) {
+        drawCirclePx(ctx, px + 1, poleTop + 8, 7, 'rgba(255, 212, 92, 0.25)');
+        ctx.fillStyle = '#ffe885';
+        ctx.fillRect(px, poleTop + 7, 3, 2);
+        ctx.fillStyle = isNight ? '#2d2019' : '#5e402c';
+      }
+    }
+    // Sagging cables
+    ctx.strokeStyle = isNight ? '#141521' : '#2b2626';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < poleXs.length - 1; i++) {
+      const x1 = poleXs[i] + 1;
+      const x2 = poleXs[i + 1] + 1;
+      ctx.beginPath();
+      ctx.moveTo(x1, poleTop + 5);
+      ctx.quadraticCurveTo((x1 + x2) / 2, poleTop + 16, x2, poleTop + 5);
+      ctx.stroke();
+    }
+
+    // Dirt walking path at groundY
+    const pathColor = isNight ? '#423325' : isEve ? '#945d34' : '#b8834a';
+    const pathShade = isNight ? '#33261c' : isEve ? '#784826' : '#966838';
+    ctx.fillStyle = pathColor;
+    ctx.fillRect(0, groundY - 12, W, 18);
+    ctx.fillStyle = pathShade;
+    ctx.fillRect(0, groundY + 4, W, 4);
+
+    // Bottom foreground grass & wildflowers
+    const grassColor = isNight ? '#142b1d' : isEve ? '#3f5920' : '#449934';
+    ctx.fillStyle = grassColor;
+    ctx.fillRect(0, groundY + 6, W, H - groundY);
+    ctx.fillStyle = isNight ? '#1f422b' : '#73cc4e';
+    for (let gx = 4; gx < W; gx += 12) {
+      ctx.fillRect(gx + sway, groundY + 5, 2, 3);
+    }
+
+    // Bottom-left wooden Gazebo (ศาลา) like reference image
+    const gzX = 16;
+    const gzY = groundY - 34;
+    ctx.fillStyle = isNight ? '#36261d' : '#6e4930';
+    ctx.fillRect(gzX + 6, gzY + 14, 3, 24);
+    ctx.fillRect(gzX + 64, gzY + 14, 3, 24);
+    ctx.fillRect(gzX + 10, gzY + 30, 52, 3); // bench
+    drawPolygonPx(ctx, [
+      [gzX, gzY + 14],
+      [gzX + 16, gzY],
+      [gzX + 56, gzY],
+      [gzX + 73, gzY + 14],
+    ], isNight ? '#28293d' : '#4a4e73');
+    ctx.fillStyle = isNight ? '#3b3c59' : '#686e9c';
+    for (let rx = gzX + 10; rx < gzX + 64; rx += 5) {
+      ctx.fillRect(rx, gzY + 3, 2, 11);
+    }
+
+    // Night fireflies
+    if (isNight) {
+      for (const ff of this.fireflies) {
+        const glow = 0.4 + 0.6 * Math.abs(Math.sin(ff.phase));
+        ctx.fillStyle = `rgba(220, 255, 110, ${glow.toFixed(2)})`;
+        ctx.fillRect(Math.round(ff.x), Math.round(ff.y + Math.sin(ff.phase) * 3), 2, 2);
+      }
+    }
+  }
+
+  // =========================================================================
+  // SCENE 2: CITY (ตึกในเมือง)
+  // =========================================================================
+  drawCity(ctx, W, H, horizonY, groundY, phaseId) {
+    const isEve = phaseId === 'evening';
+    const isNight = phaseId === 'night';
+    const streetTop = groundY - 28;
+
+    // Skyscrapers
+    for (const b of this.cityBuildings) {
+      const topY = streetTop - b.h;
+      ctx.fillStyle = isNight ? '#141a2b' : isEve ? '#2b2d47' : b.color;
+      ctx.fillRect(b.x, topY, b.w, b.h + 4);
+      // Roof trim
+      ctx.fillStyle = isNight ? '#1f2842' : '#4c597a';
+      ctx.fillRect(b.x, topY, b.w, 3);
+
+      // Antenna + red blinking aviation light
+      if (b.hasAntenna) {
+        const ax = b.x + Math.floor(b.w / 2);
+        ctx.fillStyle = '#627091';
+        ctx.fillRect(ax, topY - 12, 1, 12);
+        if (Math.sin(this.time * 4 + b.x) > 0) {
+          ctx.fillStyle = '#ff4444';
+          ctx.fillRect(ax - 1, topY - 13, 3, 2);
+        }
+      }
+
+      // Windows
+      for (let r = 0; r < b.rows; r++) {
+        for (let c = 0; c < b.cols; c++) {
+          const wx = b.x + 4 + c * 7;
+          const wy = topY + 6 + r * 8;
+          const isLit = b.litMask[r * b.cols + c];
+          if (isNight || isEve) {
+            if (isLit) {
+              ctx.fillStyle = (r + c) % 4 === 0 ? '#8be8ff' : '#ffd96b';
+            } else {
+              ctx.fillStyle = '#0d1221';
+            }
+          } else {
+            ctx.fillStyle = isLit ? '#9bd4f5' : '#536c8a';
+          }
+          ctx.fillRect(wx, wy, 4, 5);
+        }
+      }
+
+      // Neon billboard
+      if (b.billboard) {
+        ctx.fillStyle = isNight ? '#ff4a93' : '#eb577a';
+        ctx.fillRect(b.x + 4, topY + 12, b.w - 8, 8);
+        ctx.fillStyle = '#fff5b8';
+        ctx.fillRect(b.x + 6, topY + 15, b.w - 12, 2);
+      }
+    }
+
+    // Elevated Skytrain Viaduct (รางรถไฟฟ้า)
+    const railY = horizonY + 10;
+    ctx.fillStyle = isNight ? '#242b40' : '#5e6880';
+    for (let px = 30; px < W; px += 96) {
+      ctx.fillRect(px, railY + 7, 10, streetTop - railY);
+    }
+    ctx.fillStyle = isNight ? '#2e3752' : '#737f9c';
+    ctx.fillRect(0, railY, W, 8);
+    ctx.fillStyle = isNight ? '#1b2133' : '#4a5369';
+    ctx.fillRect(0, railY + 6, W, 2);
+
+    // Animated Skytrain (ขบวนรถไฟฟ้า)
+    const tx = Math.round(this.train.x);
+    const ty = railY - 12;
+    const carW = 46;
+    for (let car = 0; car < 3; car++) {
+      const cx = tx + car * (carW + 2);
+      ctx.fillStyle = '#e8eef5';
+      ctx.fillRect(cx, ty, carW, 12);
+      ctx.fillStyle = '#2d6cdf';
+      ctx.fillRect(cx, ty + 8, carW, 3);
+      ctx.fillStyle = '#e84c3d';
+      ctx.fillRect(cx, ty + 1, carW, 2);
+      // Train windows
+      ctx.fillStyle = isEve || isNight ? '#ffe985' : '#59a6e8';
+      for (let wx = cx + 4; wx < cx + carW - 6; wx += 8) {
+        ctx.fillRect(wx, ty + 4, 5, 3);
+      }
+    }
+    // Train headlight
+    if (isEve || isNight) {
+      const hx = this.train.dir > 0 ? tx + 3 * (carW + 2) : tx - 14;
+      ctx.fillStyle = 'rgba(255, 240, 150, 0.35)';
+      ctx.fillRect(hx, ty + 5, 14, 5);
+    }
+
+    // Asphalt Road
+    ctx.fillStyle = isNight ? '#161b29' : '#2f3545';
+    ctx.fillRect(0, streetTop, W, groundY - streetTop);
+    // Dashed lane line
+    ctx.fillStyle = '#e8c44d';
+    for (let lx = 6; lx < W; lx += 22) {
+      ctx.fillRect(lx, streetTop + 12, 12, 2);
+    }
+
+    // Traffic: crosswalk + taxis / motorbikes / ambulance / buses (stop on red)
+    this.drawCrosswalkAndVehicles(ctx, W, streetTop, phaseId);
+
+    // Sidewalk & Curb for Shiba & Cat
+    ctx.fillStyle = isNight ? '#3a4157' : '#858fa3';
+    ctx.fillRect(0, groundY - 4, W, H - groundY + 4);
+    ctx.fillStyle = isNight ? '#292e40' : '#656e80';
+    ctx.fillRect(0, groundY - 4, W, 2);
+
+    // Traffic light on the sidewalk
+    this.drawTrafficLight(ctx, W, groundY, phaseId);
+
+    // Street lamps
+    for (let sx = 45; sx < W; sx += 115) {
+      ctx.fillStyle = '#252c3d';
+      ctx.fillRect(sx, groundY - 36, 2, 34);
+      ctx.fillRect(sx, groundY - 36, 7, 2);
+      if (isEve || isNight) {
+        drawCirclePx(ctx, sx + 6, groundY - 33, 9, 'rgba(255, 224, 118, 0.25)');
+        ctx.fillStyle = '#fff0a6';
+        ctx.fillRect(sx + 5, groundY - 34, 3, 2);
+      }
+    }
+  }
+
+  // =========================================================================
+  // SCENE 3: BEACH (วิวทะเลชายหาด)
+  // =========================================================================
+  drawBeach(ctx, W, H, horizonY, groundY, phaseId, weather) {
+    const isEve = phaseId === 'evening';
+    const isNight = phaseId === 'night';
+    const shoreY = groundY - 16;
+
+    // Ocean body
+    const seaTop = isNight ? '#112547' : isEve ? '#3c4a7d' : '#1b7dc2';
+    const seaMid = isNight ? '#17345e' : isEve ? '#545c91' : '#269ae0';
+    const seaShallow = isNight ? '#1d4570' : isEve ? '#6b6d9e' : '#40bfeb';
+
+    ctx.fillStyle = seaTop;
+    ctx.fillRect(0, horizonY, W, shoreY - horizonY);
+    ctx.fillStyle = seaMid;
+    ctx.fillRect(0, horizonY + Math.round((shoreY - horizonY) * 0.35), W, Math.round((shoreY - horizonY) * 0.4));
+    ctx.fillStyle = seaShallow;
+    ctx.fillRect(0, shoreY - 12, W, 14);
+
+    // Sun / Moon water shimmer reflection
+    if (weather.condition !== 'rain' && weather.condition !== 'thunderstorm') {
+      const refX = Math.round(W * (isNight ? 0.78 : isEve ? 0.50 : 0.22));
+      const refColor = isNight ? '#fff5c8' : isEve ? '#ffbe6b' : '#fff6b8';
+      ctx.fillStyle = refColor;
+      for (let ry = horizonY + 3; ry < shoreY - 10; ry += 4) {
+        const w = 6 + Math.round(Math.sin(this.time * 4 + ry) * 4) + Math.floor((ry - horizonY) * 0.2);
+        ctx.fillRect(refX - Math.round(w / 2), ry, w, 1);
+      }
+    }
+
+    // Seagulls gliding in the sky (นกนางนวลบินร่อนบนฟ้า)
+    for (const g of this.skyGulls) {
+      const gx = Math.round(g.x);
+      const gy = Math.round(g.y + Math.sin(g.phase * 0.5) * 2);
+      const flap = Math.round(Math.sin(g.phase) * 2);
+      ctx.fillStyle = isNight ? '#a2b4cf' : '#ffffff';
+      ctx.fillRect(gx - 2, gy, 5, 2); // body
+      ctx.fillRect(gx - 6, gy - 1 - flap, 4, 2); // left wing
+      ctx.fillRect(gx + 3, gy - 1 - flap, 4, 2); // right wing
+      ctx.fillStyle = isNight ? '#697a96' : '#7b8ba3';
+      ctx.fillRect(gx - 7, gy - 1 - flap, 2, 1);
+      ctx.fillRect(gx + 6, gy - 1 - flap, 2, 1);
+      ctx.fillStyle = '#f29f3d';
+      ctx.fillRect(g.dir > 0 ? gx + 3 : gx - 3, gy + 1, 2, 1); // beak
+    }
+
+    // Large Ship sailing on the ocean (เรือลำใหญ่แล่นผ่าน)
+    {
+      const sx = Math.round(this.ship.x);
+      const sy = horizonY + 6;
+      // Funnel smoke puffs
+      for (const sm of this.ship.smokes) {
+        const alpha = Math.max(0.08, (sm.life / 2.0) * 0.45);
+        ctx.fillStyle = `rgba(220, 230, 240, ${alpha.toFixed(2)})`;
+        ctx.fillRect(Math.round(sm.x), Math.round(sm.y), 4, 3);
+      }
+
+      ctx.save();
+      ctx.translate(sx, sy);
+      if (this.ship.dir < 0) ctx.scale(-1, 1);
+
+      // Waterline & Wake
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillRect(-52, 2, 16, 2);
+      ctx.fillRect(-62, 3, 10, 1);
+
+      // Hull (Dark navy + crimson lower stripe)
+      ctx.fillStyle = isNight ? '#2a1620' : '#b83238';
+      ctx.fillRect(-38, -2, 74, 4);
+      ctx.fillStyle = isNight ? '#1c263b' : '#243a5e';
+      ctx.fillRect(-40, -9, 78, 7);
+      ctx.fillRect(36, -11, 8, 5); // bow flare
+      ctx.fillRect(42, -12, 4, 3);
+
+      // White Passenger/Bridge Superstructure
+      ctx.fillStyle = isNight ? '#b5c1d4' : '#f4f7fb';
+      ctx.fillRect(-30, -16, 56, 7);
+      ctx.fillRect(-16, -22, 32, 6);
+      ctx.fillRect(-6, -27, 16, 5); // bridge
+
+      // Smokestack + Radar Mast
+      ctx.fillStyle = '#e04a34';
+      ctx.fillRect(-12, -29, 7, 7);
+      ctx.fillStyle = '#1b2233';
+      ctx.fillRect(-12, -31, 7, 2);
+      ctx.fillStyle = '#60708a';
+      ctx.fillRect(4, -34, 2, 7);
+
+      // Portholes & Cabin Windows (glow warmly in evening/night!)
+      const winCol = isEve || isNight ? '#ffe680' : '#4a8cc7';
+      ctx.fillStyle = winCol;
+      for (let wx = -26; wx <= 20; wx += 6) {
+        ctx.fillRect(wx, -14, 3, 2);
+      }
+      for (let wx = -12; wx <= 12; wx += 5) {
+        ctx.fillRect(wx, -20, 3, 2);
+      }
+      ctx.fillRect(-3, -25, 10, 2);
+      if (isEve || isNight) {
+        ctx.fillStyle = 'rgba(255, 224, 118, 0.35)';
+        ctx.fillRect(44, -10, 14, 5); // bow searchlight
+      }
+      ctx.restore();
+    }
+
+    // Dolphins & LARGE Whales jumping with water splashes!
+    const waterLine = Math.round(H * 0.65);
+    for (const c of this.seaCreatures) {
+      const u = Math.max(0, Math.min(1, c.t / c.duration));
+      if (c.t < 0) continue;
+      const cx = Math.round(c.x + c.dir * c.span * u);
+      const cy = Math.round(waterLine - Math.sin(u * Math.PI) * c.amp);
+
+      if (c.kind === 'dolphin') {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (c.dir < 0) ctx.scale(-1, 1);
+        ctx.fillStyle = isNight ? '#3c5d80' : '#5882ab';
+        ctx.fillRect(-8, -3, 16, 6);
+        ctx.fillRect(-12, -1, 5, 3);
+        ctx.fillRect(-2, -7, 4, 4); // dorsal fin
+        ctx.fillRect(8, -1, 5, 2);  // snout
+        ctx.fillStyle = '#c4e0f5';
+        ctx.fillRect(-6, 1, 12, 2); // belly
+        ctx.restore();
+      } else {
+        // Large Majestic Whale Breach!
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (c.dir < 0) ctx.scale(-1, 1);
+        // Main massive body
+        ctx.fillStyle = isNight ? '#213a5e' : '#2a518a';
+        ctx.fillRect(-28, -12, 54, 19);
+        ctx.fillRect(-20, -16, 38, 5); // upper back curve
+        ctx.fillRect(22, -10, 10, 14); // big rounded head
+        // Tail stem & large flukes
+        ctx.fillRect(-38, -6, 12, 9);
+        ctx.fillRect(-45, -13, 8, 7);
+        ctx.fillRect(-45, 2, 8, 7);
+        // Pectoral fin
+        ctx.fillStyle = isNight ? '#182b47' : '#1f3d6b';
+        ctx.fillRect(2, 4, 9, 5);
+        // Cream/light-blue pleated belly
+        ctx.fillStyle = '#c7e3fa';
+        ctx.fillRect(-18, 3, 44, 6);
+        ctx.fillStyle = '#8dbbe6';
+        for (let px = -14; px <= 18; px += 5) {
+          ctx.fillRect(px, 5, 3, 2);
+        }
+        // Eye highlight
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(19, -5, 3, 3);
+        // Tall Whale Water Spout at peak
+        if (u > 0.20 && u < 0.80) {
+          ctx.fillStyle = '#e8fbff';
+          ctx.fillRect(18, -28, 4, 12);
+          ctx.fillRect(12, -31, 6, 4);
+          ctx.fillRect(22, -31, 6, 4);
+          ctx.fillRect(9, -28, 3, 3);
+          ctx.fillRect(28, -28, 3, 3);
+        }
+        ctx.restore();
+      }
+    }
+
+    // Water splash droplets (ละอองน้ำกระเซ็น)
+    ctx.fillStyle = '#e8fbff';
+    for (const sp of this.seaSplashes) {
+      ctx.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+    }
+
+    // Animated sea foam & waves
+    const waveOffset = Math.round(Math.sin(this.time * 2.2) * 3);
+    ctx.fillStyle = isNight ? '#608cb5' : '#ffffff';
+    for (let wx = 0; wx < W; wx += 18) {
+      const wy = shoreY - 2 + waveOffset + ((wx / 18) % 2);
+      ctx.fillRect(wx, wy, 12, 2);
+    }
+
+    // Golden Sandy Beach
+    const sandColor = isNight ? '#59503d' : isEve ? '#bd8f59' : '#f0cf86';
+    const sandShade = isNight ? '#423b2c' : isEve ? '#9c7143' : '#d6b167';
+    ctx.fillStyle = sandColor;
+    ctx.fillRect(0, shoreY, W, H - shoreY);
+    ctx.fillStyle = sandShade;
+    ctx.fillRect(0, groundY + 4, W, H - groundY);
+
+    // Starfish & seashells
+    ctx.fillStyle = '#eb6c4d';
+    ctx.fillRect(Math.round(W * 0.42), shoreY + 10, 3, 3);
+    ctx.fillStyle = '#fff5de';
+    ctx.fillRect(Math.round(W * 0.65), shoreY + 14, 3, 2);
+
+    // Seagulls walking/pecking on the sandy beach (นกนางนวลเดินตามชายหาด)
+    for (let i = 0; i < this.beachGulls.length; i++) {
+      const bg = this.beachGulls[i];
+      const gx = Math.round(bg.x);
+      const gy = shoreY + 6 + (i % 2) * 5;
+      ctx.save();
+      ctx.translate(gx, gy);
+      if (bg.dir < 0) ctx.scale(-1, 1);
+      // Legs
+      ctx.fillStyle = '#e89535';
+      ctx.fillRect(-1, 0, 1, 3);
+      ctx.fillRect(1, 0, 1, 3);
+      // White body + grey wing
+      ctx.fillStyle = isNight ? '#c2cee0' : '#ffffff';
+      ctx.fillRect(-4, -4, 8, 4);
+      ctx.fillStyle = isNight ? '#7585a3' : '#96a7bd';
+      ctx.fillRect(-3, -3, 5, 2);
+      // Head & Beak
+      ctx.fillStyle = isNight ? '#c2cee0' : '#ffffff';
+      const headY = bg.peck ? -4 : -7;
+      ctx.fillRect(2, headY, 3, 3);
+      ctx.fillStyle = '#f29f3d';
+      ctx.fillRect(5, headY + 1, 2, 1);
+      ctx.restore();
+    }
+
+    // Coconut Palm Trees
+    const palmSway = Math.round(Math.sin(this.time * (weather.windy ? 4.5 : 1.8)) * 2);
+    for (const palmX of [42, W - 48]) {
+      const dir = palmX < W / 2 ? 1 : -1;
+      const baseY = groundY - 4;
+      // Curved trunk
+      ctx.fillStyle = isNight ? '#3b281c' : '#7a5234';
+      for (let i = 0; i < 12; i++) {
+        ctx.fillRect(palmX + Math.round(i * 0.4 * dir), baseY - i * 4, 4, 5);
+      }
+      const topX = palmX + 5 * dir + palmSway;
+      const topY = baseY - 48;
+      // Coconuts
+      ctx.fillStyle = '#472a18';
+      ctx.fillRect(topX - 2, topY + 2, 3, 3);
+      ctx.fillRect(topX + 2, topY + 2, 3, 3);
+      // Fronds
+      const frondColor = isNight ? '#1b4029' : isEve ? '#3b6b32' : '#40a846';
+      ctx.fillStyle = frondColor;
+      for (const [dx, dy] of [[-18, 4], [-12, -5], [10, -5], [18, 4], [0, -8]]) {
+        drawPolygonPx(ctx, [
+          [topX, topY],
+          [topX + dx, topY + dy],
+          [topX + dx * 0.6, topY + dy + 5],
+        ], frondColor);
+      }
+    }
+
+    // Cozy beach lantern post (glows at evening/night)
+    const lx = Math.round(W * 0.14);
+    ctx.fillStyle = '#5c3f2b';
+    ctx.fillRect(lx, groundY - 24, 3, 24);
+    if (isEve || isNight) {
+      drawCirclePx(ctx, lx + 1, groundY - 26, 9, 'rgba(255, 206, 102, 0.3)');
+      ctx.fillStyle = '#ffdf78';
+      ctx.fillRect(lx, groundY - 28, 3, 4);
+    }
+
+    // Crabs running on the front beach sand (ปูวิ่งบนชายหาดด้านหน้า)
+    for (const cr of this.crabs) {
+      const cx = Math.round(cr.x);
+      const cy = groundY + cr.yOffset;
+      const legStep = cr.pauseTimer > 0 ? 0 : Math.round(Math.sin(cr.phase));
+      const clawSnap = Math.sin(cr.phase * 0.35) > 0.3 ? 1 : 0;
+
+      // Shadow
+      ctx.fillStyle = 'rgba(20, 16, 12, 0.28)';
+      ctx.fillRect(cx - 5, cy + 1, 10, 2);
+      // 6 fast side legs
+      ctx.fillStyle = '#b33422';
+      ctx.fillRect(cx - 7, cy - 1 + legStep, 2, 2);
+      ctx.fillRect(cx - 6, cy + 1 - legStep, 2, 2);
+      ctx.fillRect(cx + 5, cy - 1 - legStep, 2, 2);
+      ctx.fillRect(cx + 4, cy + 1 + legStep, 2, 2);
+      // Shell
+      ctx.fillStyle = cr.color;
+      ctx.fillRect(cx - 4, cy - 3, 8, 4);
+      ctx.fillStyle = '#ff9d78';
+      ctx.fillRect(cx - 2, cy - 2, 4, 2);
+      // Raised pincer claws
+      ctx.fillStyle = cr.color;
+      ctx.fillRect(cx - 6, cy - 5 - clawSnap, 2, 3);
+      ctx.fillRect(cx + 4, cy - 5 - clawSnap, 2, 3);
+      // Little eyes
+      ctx.fillStyle = '#181a24';
+      ctx.fillRect(cx - 2, cy - 4, 1, 1);
+      ctx.fillRect(cx + 1, cy - 4, 1, 1);
+    }
+  }
+
+  // =========================================================================
+  // SCENE 4: MOUNTAIN (วิวภูเขา)
+  // =========================================================================
+  drawMountain(ctx, W, H, horizonY, groundY, phaseId, weather) {
+    const isEve = phaseId === 'evening';
+    const isNight = phaseId === 'night';
+
+    // Hornbills flying in the sky (นกเงือกบินบนท้องฟ้า)
+    for (const hb of this.hornbills) {
+      const hx = Math.round(hb.x);
+      const hy = Math.round(hb.y + Math.sin(hb.phase * 0.4) * 3);
+      const wingUp = Math.sin(hb.phase) > 0;
+      ctx.save();
+      ctx.translate(hx, hy);
+      if (hb.dir < 0) ctx.scale(-1, 1);
+
+      // Long white tail with black band
+      ctx.fillStyle = isNight ? '#cad4e6' : '#ffffff';
+      ctx.fillRect(-13, 0, 8, 3);
+      ctx.fillStyle = '#181a24';
+      ctx.fillRect(-10, 0, 3, 3);
+      // Black body & neck
+      ctx.fillStyle = '#181a24';
+      ctx.fillRect(-5, -2, 10, 5);
+      // White neck patch
+      ctx.fillStyle = isNight ? '#cad4e6' : '#fff8e0';
+      ctx.fillRect(3, -3, 3, 4);
+      // Iconic yellow/orange curved beak & casque
+      ctx.fillStyle = '#f5b82e';
+      ctx.fillRect(6, -4, 6, 3);
+      ctx.fillRect(10, -2, 3, 2);
+      ctx.fillStyle = '#eb7c23';
+      ctx.fillRect(6, -5, 4, 2); // casque
+      // Broad flapping wing with white trailing edge
+      ctx.fillStyle = '#181a24';
+      if (wingUp) {
+        ctx.fillRect(-4, -9, 7, 7);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-5, -9, 3, 2);
+      } else {
+        ctx.fillRect(-4, 2, 7, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-5, 6, 3, 2);
+      }
+      ctx.restore();
+    }
+
+    // Towering distant jagged peaks
+    const peakFar = isNight ? '#1d2747' : isEve ? '#594878' : '#7395b8';
+    const peakMid = isNight ? '#162138' : isEve ? '#413a63' : '#537396';
+    drawPolygonPx(ctx, [
+      [0, horizonY + 12],
+      [0, horizonY - 24],
+      [Math.round(W * 0.16), horizonY - 68],
+      [Math.round(W * 0.31), horizonY - 34],
+      [Math.round(W * 0.48), horizonY - 82],
+      [Math.round(W * 0.66), horizonY - 36],
+      [Math.round(W * 0.84), horizonY - 72],
+      [W, horizonY - 28],
+      [W, horizonY + 12],
+    ], peakFar);
+
+    // Snow/mist caps on highest peaks
+    const capColor = isNight ? '#68799c' : isEve ? '#f0bba5' : '#eef7ff';
+    for (const [px, py] of [
+      [Math.round(W * 0.16), horizonY - 68],
+      [Math.round(W * 0.48), horizonY - 82],
+      [Math.round(W * 0.84), horizonY - 72],
+    ]) {
+      drawPolygonPx(ctx, [[px, py], [px - 14, py + 18], [px + 14, py + 18]], capColor);
+    }
+
+    drawPolygonPx(ctx, [
+      [0, horizonY + 16],
+      [Math.round(W * 0.22), horizonY - 30],
+      [Math.round(W * 0.40), horizonY - 18],
+      [Math.round(W * 0.64), horizonY - 42],
+      [Math.round(W * 0.90), horizonY - 22],
+      [W, horizonY - 12],
+      [W, horizonY + 16],
+    ], peakMid);
+
+    // Alpine Meadow (ลานหญ้า)
+    const meadowTop = isNight ? '#1a3827' : isEve ? '#4d6b30' : '#54a644';
+    const meadowBot = isNight ? '#12291c' : isEve ? '#3b5422' : '#408c34';
+    ctx.fillStyle = meadowTop;
+    ctx.fillRect(0, horizonY + 4, W, groundY - horizonY);
+    ctx.fillStyle = meadowBot;
+    ctx.fillRect(0, groundY - 4, W, H - groundY + 4);
+
+    // Pine Forest (ป่าสน) along ridge
+    const pineSway = Math.round(Math.sin(this.time * (weather.windy ? 4 : 1.5)));
+    const pineDark = isNight ? '#0e241b' : isEve ? '#223d28' : '#265c36';
+    const pineLight = isNight ? '#163628' : isEve ? '#315435' : '#357d47';
+    for (let px = 12; px < W; px += 20) {
+      const treeH = 22 + ((px * 7) % 14);
+      const baseY = horizonY + 10 + ((px * 3) % 8);
+      ctx.fillStyle = '#472f21';
+      ctx.fillRect(px - 1, baseY - 4, 3, 5);
+      for (let tier = 0; tier < 3; tier++) {
+        const w = 13 - tier * 3;
+        const ty = baseY - 4 - tier * 7;
+        drawPolygonPx(ctx, [
+          [px + pineSway, ty - 10],
+          [px - w, ty],
+          [px + w, ty],
+        ], tier % 2 === 0 ? pineDark : pineLight);
+      }
+    }
+
+    // Small ranger cabin + campfire at night/evening
+    const cabX = Math.round(W * 0.84);
+    const cabY = horizonY + 18;
+    ctx.fillStyle = isNight ? '#38261a' : '#734d34';
+    ctx.fillRect(cabX, cabY, 34, 18);
+    drawPolygonPx(ctx, [[cabX - 4, cabY], [cabX + 17, cabY - 12], [cabX + 38, cabY]], isNight ? '#241b17' : '#543524');
+    ctx.fillStyle = isEve || isNight ? '#ffd566' : '#42342c';
+    ctx.fillRect(cabX + 18, cabY + 6, 8, 6);
+    if (isNight || isEve) {
+      drawCirclePx(ctx, cabX - 10, cabY + 16, 8, 'rgba(255, 168, 64, 0.28)');
+      ctx.fillStyle = '#ff8a30';
+      ctx.fillRect(cabX - 12, cabY + 13, 4, 4);
+      ctx.fillStyle = '#ffe56b';
+      ctx.fillRect(cabX - 11, cabY + 11, 2, 3);
+    }
+
+    // LARGE Elephants (ช้างตัวใหญ่สมส่วนกับกวาง) walking in the meadow!
+    const elY = groundY - 26;
+    for (const el of this.elephants) {
+      const ex = Math.round(el.x);
+      const legBob = Math.round(Math.sin(el.phase) * 2);
+      const trunkSwing = Math.round(Math.sin(el.phase * 0.7) * 3);
+      const earFlap = Math.round(Math.sin(el.phase * 1.1));
+      ctx.save();
+      ctx.translate(ex, elY);
+      if (el.dir < 0) ctx.scale(-1, 1);
+
+      // Back legs (darker shade)
+      ctx.fillStyle = isNight ? '#373e4d' : '#5e687a';
+      ctx.fillRect(-16, 4, 7, 16 - legBob);
+      ctx.fillRect(4, 4, 7, 16 + legBob);
+
+      // Tail
+      ctx.fillStyle = isNight ? '#434b5c' : '#6c768a';
+      ctx.fillRect(-24, -6, 3, 12);
+      ctx.fillStyle = '#1d202b';
+      ctx.fillRect(-25, 6, 3, 3);
+
+      // Massive rounded Elephant Body
+      ctx.fillStyle = isNight ? '#4f586b' : '#8590a6';
+      ctx.fillRect(-21, -16, 36, 22);
+      ctx.fillRect(-16, -20, 26, 5); // broad back ridge
+
+      // Front legs (lighter foreground)
+      ctx.fillStyle = isNight ? '#464f61' : '#778299';
+      ctx.fillRect(-19, 4, 8, 16 + legBob);
+      ctx.fillRect(7, 4, 8, 16 - legBob);
+      // Toenails
+      ctx.fillStyle = '#e8dec8';
+      ctx.fillRect(-17, 18 + legBob, 2, 2);
+      ctx.fillRect(9, 18 - legBob, 2, 2);
+
+      // Big Head & Dome
+      ctx.fillStyle = isNight ? '#4f586b' : '#8590a6';
+      ctx.fillRect(10, -21, 16, 17);
+      ctx.fillRect(13, -23, 10, 3);
+
+      // Large Flapping Ear
+      ctx.fillStyle = isNight ? '#3f4757' : '#6d778c';
+      ctx.fillRect(7 + earFlap, -18, 10, 14);
+      ctx.fillStyle = isNight ? '#5c5261' : '#a88c99';
+      ctx.fillRect(9 + earFlap, -15, 5, 8);
+
+      // Long Curved Trunk
+      ctx.fillStyle = isNight ? '#4f586b' : '#8590a6';
+      ctx.fillRect(24, -13, 6, 11);
+      ctx.fillRect(25 + Math.round(trunkSwing * 0.5), -2, 5, 8);
+      ctx.fillRect(24 + trunkSwing, 5, 6, 4);
+
+      // Prominent Ivory Tusks
+      ctx.fillStyle = '#fff9e6';
+      ctx.fillRect(24, -6, 8, 3);
+      ctx.fillRect(30, -8, 4, 3);
+
+      // Eye
+      ctx.fillStyle = '#181c26';
+      ctx.fillRect(20, -16, 2, 3);
+      ctx.restore();
+    }
+
+    // Herd of Deer (ฝูงกวางขนาดเล็กกว่าช้างอย่างสมส่วน)
+    const deerY = groundY - 12;
+    for (const d of this.deer) {
+      const dx = Math.round(d.x);
+      const bob = d.grazing ? 0 : Math.round(Math.sin(d.phase));
+      ctx.save();
+      ctx.translate(dx, deerY);
+      if (d.dir < 0) ctx.scale(-1, 1);
+      // Slender Legs
+      ctx.fillStyle = isNight ? '#5c3c24' : '#965e36';
+      ctx.fillRect(-4, 2, 2, 5 + bob);
+      ctx.fillRect(2, 2, 2, 5 - bob);
+      // Slender Body
+      ctx.fillStyle = isNight ? '#754c2e' : '#bd7846';
+      ctx.fillRect(-5, -2, 10, 5);
+      // White spots
+      ctx.fillStyle = '#ffeacc';
+      ctx.fillRect(-3, -1, 1, 1);
+      ctx.fillRect(1, -1, 1, 1);
+      // Neck & Head
+      ctx.fillStyle = isNight ? '#754c2e' : '#bd7846';
+      if (d.grazing) {
+        ctx.fillRect(4, -1, 3, 3);
+        ctx.fillRect(6, 2, 3, 2);
+      } else {
+        ctx.fillRect(3, -6, 2, 5);
+        ctx.fillRect(4, -8, 4, 3);
+        // Antlers
+        ctx.fillStyle = '#e8d7bd';
+        ctx.fillRect(4, -11, 1, 3);
+        ctx.fillRect(6, -11, 1, 3);
+      }
+      ctx.restore();
+    }
+
+    // Dirt mountain trail at groundY
+    ctx.fillStyle = isNight ? '#3d3024' : isEve ? '#8a5d36' : '#ad7e49';
+    ctx.fillRect(0, groundY - 6, W, 12);
+  }
+
+  // =========================================================================
+  // SCENE 5: SEVEN-ELEVEN (หน้าร้านเซเว่น)
+  // =========================================================================
+  drawSeven(ctx, W, H, horizonY, groundY, phaseId) {
+    const isEve = phaseId === 'evening';
+    const isNight = phaseId === 'night';
+
+    // Background urban buildings behind 7-Eleven
+    ctx.fillStyle = isNight ? '#151c2e' : isEve ? '#3b4263' : '#657896';
+    ctx.fillRect(0, horizonY - 34, W, groundY - horizonY + 34);
+    ctx.fillStyle = isNight ? '#1c2640' : isEve ? '#4b5278' : '#7b90b0';
+    ctx.fillRect(12, horizonY - 52, 85, 60);
+    ctx.fillRect(W - 110, horizonY - 46, 98, 56);
+
+    // 7-Eleven Storefront centered (taller to fit larger pedestrians!)
+    const storeW = Math.min(276, Math.round(W * 0.58));
+    const storeX = Math.round((W - storeW) / 2);
+    const storeTop = horizonY - 40;
+    const storeBot = groundY - 14;
+
+    // Store facade wall
+    ctx.fillStyle = isNight ? '#d2d7e3' : '#f2f4f8';
+    ctx.fillRect(storeX, storeTop, storeW, storeBot - storeTop);
+
+    // Iconic Orange - Green - Red 7-Eleven Stripes!
+    const stripeY = storeTop + 6;
+    ctx.fillStyle = '#f27427'; // Orange
+    ctx.fillRect(storeX - 4, stripeY, storeW + 8, 5);
+    ctx.fillStyle = '#008c54'; // Green
+    ctx.fillRect(storeX - 4, stripeY + 5, storeW + 8, 5);
+    ctx.fillStyle = '#e0292f'; // Red
+    ctx.fillRect(storeX - 4, stripeY + 10, storeW + 8, 5);
+
+    // Center Logo Box ("7" + 24 ชม. badge)
+    const logoX = storeX + Math.round(storeW / 2) - 18;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(logoX, stripeY - 3, 36, 20);
+    ctx.strokeStyle = '#1d2230';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(logoX, stripeY - 3, 36, 20);
+    // Pixel "7"
+    ctx.fillStyle = '#f27427';
+    ctx.fillRect(logoX + 10, stripeY, 15, 4);
+    ctx.fillStyle = '#e0292f';
+    ctx.fillRect(logoX + 19, stripeY + 4, 5, 10);
+    ctx.fillStyle = '#008c54';
+    ctx.fillRect(logoX + 6, stripeY + 6, 24, 3);
+
+    // Glowing "24 ชม." Pole Sign on left of store
+    const signX = storeX - 24;
+    ctx.fillStyle = '#475066';
+    ctx.fillRect(signX + 7, storeTop - 4, 3, storeBot - storeTop + 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(signX, storeTop - 10, 18, 16);
+    ctx.fillStyle = '#f27427';
+    ctx.fillRect(signX + 1, storeTop - 9, 16, 4);
+    ctx.fillStyle = '#008c54';
+    ctx.fillRect(signX + 1, storeTop - 5, 16, 4);
+    ctx.fillStyle = '#e0292f';
+    ctx.fillRect(signX + 1, storeTop - 1, 16, 4);
+    // "24" pixels
+    ctx.fillStyle = '#182238';
+    ctx.fillRect(signX + 4, storeTop - 3, 4, 4);
+    ctx.fillRect(signX + 10, storeTop - 3, 4, 4);
+    if (isEve || isNight) {
+      drawCirclePx(ctx, signX + 9, storeTop - 2, 14, 'rgba(255, 240, 195, 0.22)');
+    }
+
+    // Store Interior Glass Windows (warm bright interior!)
+    const winTop = stripeY + 18;
+    const winH = storeBot - winTop - 2;
+    const glassBg = isNight ? '#fff2be' : isEve ? '#ffefb8' : '#bce6f7';
+    ctx.fillStyle = glassBg;
+    ctx.fillRect(storeX + 8, winTop, storeW - 16, winH);
+
+    // Interior shelves visible through glass
+    ctx.fillStyle = isNight ? '#e8c47b' : '#7ba6bd';
+    ctx.fillRect(storeX + 14, winTop + 8, 42, 4);
+    ctx.fillRect(storeX + 14, winTop + 16, 42, 4);
+    ctx.fillRect(storeX + storeW - 58, winTop + 8, 42, 4);
+    ctx.fillRect(storeX + storeW - 58, winTop + 16, 42, 4);
+
+    // Automatic sliding glass doors in the middle
+    const doorW = 46;
+    const doorX = Math.round(W / 2 - doorW / 2);
+    const openGap = this.doorOpenTimer > 0 ? 15 : 0;
+    ctx.fillStyle = '#25324a';
+    ctx.fillRect(doorX, winTop, doorW, winH);
+    // Warm interior doorway glow when door opens
+    ctx.fillStyle = '#fff7d4';
+    ctx.fillRect(doorX + 23 - openGap, winTop + 1, openGap * 2, winH - 1);
+    // Sliding glass panels
+    ctx.fillStyle = '#7fc6e8';
+    ctx.fillRect(doorX + 1, winTop + 2, 21 - openGap, winH - 3);
+    ctx.fillRect(doorX + 24 + openGap, winTop + 2, 21 - openGap, winH - 3);
+
+    // Storefront sidewalk light spill at evening/night
+    if (isEve || isNight) {
+      ctx.fillStyle = 'rgba(255, 238, 168, 0.18)';
+      ctx.fillRect(storeX + 4, storeBot, storeW - 8, 18);
+    }
+
+    // Outdoor Beverage Vending / Drink Cooler (ตู้กดเครื่องดื่ม)
+    const vendX = storeX + storeW + 10;
+    const vendY = storeBot - 32;
+    ctx.fillStyle = '#2e5ea8';
+    ctx.fillRect(vendX, vendY, 18, 32);
+    ctx.fillStyle = '#fff5cf';
+    ctx.fillRect(vendX + 2, vendY + 3, 14, 15);
+    // Colorful drink cans inside cooler
+    ctx.fillStyle = '#e84c3d'; ctx.fillRect(vendX + 3, vendY + 5, 3, 4);
+    ctx.fillStyle = '#47c966'; ctx.fillRect(vendX + 7, vendY + 5, 3, 4);
+    ctx.fillStyle = '#f5a623'; ctx.fillRect(vendX + 11, vendY + 5, 3, 4);
+    ctx.fillStyle = '#3cb4e8'; ctx.fillRect(vendX + 3, vendY + 11, 3, 4);
+    ctx.fillStyle = '#ff6699'; ctx.fillRect(vendX + 7, vendY + 11, 3, 4);
+    ctx.fillStyle = '#1b2236';
+    ctx.fillRect(vendX + 4, vendY + 23, 10, 5); // dispenser slot
+
+    // Sidewalk & Street in front of 7-Eleven (ทางเท้า + ถนนหน้าร้าน)
+    ctx.fillStyle = isNight ? '#444b61' : '#a8b0bf';
+    ctx.fillRect(0, storeBot, W, groundY - storeBot + 6);
+    ctx.fillStyle = isNight ? '#31374a' : '#858d9c';
+    ctx.fillRect(0, groundY + 4, W, 3);
+
+    // Street road foreground below sidewalk
+    ctx.fillStyle = isNight ? '#161b29' : '#2f3545';
+    ctx.fillRect(0, groundY + 7, W, H - groundY);
+    ctx.fillStyle = '#e0c053';
+    for (let lx = 8; lx < W; lx += 24) {
+      ctx.fillRect(lx, groundY + 18, 12, 2);
+    }
+
+    // Garbage pile in front of the store (collected by the garbage truck)
+    if (this.trash.present && this.sprites.bags) {
+      const bags = this.tintedSprite('bags', phaseId);
+      const bw = this.sprites.bags.width;
+      const bh = this.sprites.bags.height;
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.3)';
+      ctx.fillRect(this.trashPileX(W) - Math.round(bw / 2) + 2, groundY, bw - 4, 2);
+      ctx.drawImage(bags, this.trashPileX(W) - Math.round(bw / 2), groundY + 1 - bh);
+    }
+
+    // Pedestrians passing by on sidewalk (คนเดินผ่านทางเท้า)
+    for (const p of this.pedestrians) {
+      this.drawPerson(ctx, Math.round(p.x), groundY + 1, p.dir, p.shirt, p.pants, p.hair, p.hasBag ? '#ffffff' : null);
+    }
+
+    // Shoppers exiting 7-Eleven with shopping bags (คนเดินออกจากร้านพร้อมถุงช้อปปิ้ง)
+    for (const s of this.shoppers) {
+      const py = s.exitStage === 0
+        ? Math.round(storeBot + 2 + s.progress * (groundY - storeBot - 1))
+        : groundY + 1;
+      this.drawPerson(ctx, Math.round(s.x), py, s.dir, s.shirt, s.pants, '#241e29', s.bagColor);
+    }
+
+    // Win-Motorcycle Taxi passing on the street every 30s (วินมอเตอร์ไซค์)
+    if (this.motoTaxi) {
+      this.drawWinMotorcycle(ctx, Math.round(this.motoTaxi.x), groundY + 23, this.motoTaxi.dir, isEve || isNight);
+    }
+  }
+
+  drawWinMotorcycle(ctx, x, roadY, dir, lightsOn) {
+    const bounce = Math.round(Math.sin(this.time * 28));
+    ctx.save();
+    ctx.translate(x, roadY + bounce);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // Headlight beam
+    if (lightsOn) {
+      ctx.fillStyle = 'rgba(255, 244, 168, 0.32)';
+      ctx.fillRect(14, -15, 24, 7);
+    }
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(8, 10, 18, 0.4)';
+    ctx.fillRect(-14, 0, 28, 2);
+
+    // Tires & rims
+    ctx.fillStyle = '#12151f';
+    ctx.fillRect(-13, -7, 8, 8);
+    ctx.fillRect(6, -7, 8, 8);
+    ctx.fillStyle = '#8b95ad';
+    ctx.fillRect(-10, -4, 3, 3);
+    ctx.fillRect(9, -4, 3, 3);
+
+    // Exhaust & Motorcycle frame
+    ctx.fillStyle = '#6f798f';
+    ctx.fillRect(-14, -6, 7, 2);
+    ctx.fillStyle = '#cc2d35'; // Red scooter body
+    ctx.fillRect(-10, -13, 18, 6);
+    ctx.fillRect(6, -18, 5, 11); // front fairing
+    ctx.fillStyle = '#252a38'; // seat
+    ctx.fillRect(-8, -15, 10, 3);
+    ctx.fillStyle = '#fff59e'; // headlight
+    ctx.fillRect(11, -15, 2, 3);
+
+    // Rider legs & boots
+    ctx.fillStyle = '#232b42';
+    ctx.fillRect(-1, -14, 5, 8);
+    ctx.fillStyle = '#141720';
+    ctx.fillRect(0, -6, 5, 2);
+
+    // Iconic Bright Orange Win-Motorcycle Vest! (เสื้อวินสีส้ม)
+    ctx.fillStyle = '#ff6a1a';
+    ctx.fillRect(-5, -24, 9, 10);
+    // Vest side/number stripe
+    ctx.fillStyle = '#fff7d6';
+    ctx.fillRect(-3, -21, 4, 3);
+    // Rider arm reaching handlebar
+    ctx.fillStyle = '#f5c49c';
+    ctx.fillRect(2, -21, 6, 3);
+
+    // Helmet & face
+    ctx.fillStyle = '#2b344f';
+    ctx.fillRect(-3, -31, 8, 7);
+    ctx.fillStyle = '#99d9f5';
+    ctx.fillRect(2, -29, 3, 3); // visor
+    ctx.restore();
+  }
+
+  drawPerson(ctx, x, footY, dir, shirt, pants, hair, bagColor) {
+    const stride = Math.round(Math.sin(this.time * 8 + x * 0.14) * 2);
+    const walkBob = Math.round(Math.abs(Math.sin(this.time * 8 + x * 0.14)) * 1.5);
+    ctx.save();
+    ctx.translate(x, footY - walkBob);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(12, 16, 26, 0.28)';
+    ctx.fillRect(-6, -1 + walkBob, 13, 2);
+
+    // Shoes & Legs (animated stride, taller 35px character!)
+    ctx.fillStyle = pants;
+    ctx.fillRect(-4 + stride, -12, 4, 10);
+    ctx.fillRect(1 - stride, -12, 4, 10);
+    ctx.fillStyle = '#1b1e29';
+    ctx.fillRect(-4 + stride, -2, 5, 2);
+    ctx.fillRect(1 - stride, -2, 5, 2);
+
+    // Torso / Shirt
+    ctx.fillStyle = shirt;
+    ctx.fillRect(-5, -24, 11, 12);
+    // Collar detail
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(-2, -24, 5, 2);
+
+    // Arm swinging
+    ctx.fillStyle = '#f7caa6';
+    ctx.fillRect(-6 - Math.round(stride * 0.5), -22, 2, 9);
+    ctx.fillRect(6 + Math.round(stride * 0.5), -22, 3, 9);
+
+    // Head + Hair + Eye
+    ctx.fillStyle = '#f7caa6';
+    ctx.fillRect(-4, -32, 9, 8);
+    ctx.fillStyle = hair;
+    ctx.fillRect(-4, -34, 9, 3);
+    ctx.fillRect(-4, -32, 2, 4);
+    ctx.fillStyle = '#1a1d26';
+    ctx.fillRect(2, -29, 2, 2);
+
+    // Shopping bag in hand! (Bigger, clear 7-Eleven bag)
+    if (bagColor) {
+      const bx = 6 + Math.round(stride * 0.5);
+      ctx.fillStyle = '#474f63';
+      ctx.fillRect(bx + 1, -15, 4, 2); // handle
+      ctx.fillStyle = bagColor;
+      ctx.fillRect(bx, -13, 7, 9);
+      ctx.fillStyle = '#f27427';
+      ctx.fillRect(bx, -10, 7, 1);
+      ctx.fillStyle = '#008c54';
+      ctx.fillRect(bx, -9, 7, 1);
+      ctx.fillStyle = '#e0292f';
+      ctx.fillRect(bx, -8, 7, 1);
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // ATMOSPHERE OVERLAYS (PM2.5 Haze, Fog, Rain, Thunderstorm Lightning, Wind)
+  // =========================================================================
+  drawAtmosphere(ctx, W, H, phaseId, weather) {
+    // High PM2.5 atmospheric haze tint
+    if (weather.pm25 != null && weather.pm25 > 45) {
+      const intensity = Math.min(0.28, (weather.pm25 - 45) / 220);
+      ctx.fillStyle = `rgba(190, 165, 130, ${intensity.toFixed(2)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Fog layers
+    if (weather.condition === 'fog') {
+      ctx.fillStyle = phaseId === 'night' ? 'rgba(130, 148, 175, 0.22)' : 'rgba(230, 240, 248, 0.32)';
+      ctx.fillRect(0, 0, W, H);
+      for (const f of this.fogBands) {
+        ctx.fillStyle = phaseId === 'night' ? 'rgba(165, 182, 208, 0.16)' : 'rgba(255, 255, 255, 0.24)';
+        ctx.fillRect(Math.round(f.x), f.y, f.w, 8);
+        ctx.fillRect(Math.round(f.x) + 14, f.y - 3, f.w - 28, 4);
+      }
+    }
+
+    // Wind streaks (เส้นสายลม)
+    if (weather.windy) {
+      ctx.fillStyle = phaseId === 'night' ? 'rgba(205, 228, 255, 0.35)' : 'rgba(255, 255, 255, 0.45)';
+      for (const s of this.windStreaks) {
+        const sx = Math.round(s.x);
+        const sy = Math.round(s.y);
+        ctx.fillRect(sx, sy, s.len, 1);
+        ctx.fillRect(sx + s.len - 5, sy - 2, 4, 1);
+      }
+    }
+
+    // Rain & Thunderstorm
+    const isStorm = weather.condition === 'thunderstorm';
+    if (weather.condition === 'rain' || isStorm) {
+      ctx.strokeStyle = 'rgba(195, 225, 255, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const r of this.raindrops) {
+        const rx = Math.round(r.x);
+        const ry = Math.round(r.y);
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - Math.round(r.len * 0.25), ry + r.len);
+      }
+      ctx.stroke();
+
+      // Splash ticks
+      ctx.fillStyle = 'rgba(220, 240, 255, 0.7)';
+      for (const sp of this.splashes) {
+        ctx.fillRect(Math.round(sp.x) - 1, Math.round(sp.y), 1, 1);
+        ctx.fillRect(Math.round(sp.x) + 1, Math.round(sp.y), 1, 1);
+      }
+    }
+
+    // Lightning: faint flash over the whole scene (the bolt itself is drawn behind the scenery)
+    if ((isStorm || weather.condition === 'rain') && this.lightningAlpha > 0.05) {
+      ctx.fillStyle = `rgba(235, 245, 255, ${(this.lightningAlpha * (isStorm ? 0.2 : 0.14)).toFixed(2)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+}
+
+// === main.js ===
+
+const LOGICAL_W = 540;
+const DAYS_EN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+const MONTHS_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const HOURLY_REFRESH_MS = 3600000;
+
+// Optional URL test overrides (inactive in normal use)
+const params = new URLSearchParams(window.location.search);
+const overrideTimeStr = params.get('time');       // e.g. ?time=20:30
+const overrideWeather = params.get('weather');    // e.g. ?weather=rain
+const overrideWindy = params.get('windy') === '1';
+const overrideTemp = params.has('temp') ? Number(params.get('temp')) : null;   // e.g. ?temp=26
+const overridePm = params.has('pm') ? Number(params.get('pm')) : null;         // e.g. ?pm=80
+
+function getCurrentNow() {
+  const now = new Date();
+  if (overrideTimeStr && /^\d{1,2}:\d{2}$/.test(overrideTimeStr)) {
+    const [hh, mm] = overrideTimeStr.split(':').map(Number);
+    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+      now.setHours(hh, mm, 0, 0);
+    }
+  }
+  return now;
+}
+
+function getDateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// One scene per day, changing at 00:00 local time. Scenes are dealt out in a shuffled cycle,
+// so every scene is used before any repeats and today's scene is never the same as yesterday's.
+function pickDailySceneId(date) {
+  const n = SCENES.length;
+  const dayNum = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000);
+  const permutation = (cycle) => {
+    let seed = (cycle * 2654435761) >>> 0;
+    const rnd = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const a = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const cycle = Math.floor(dayNum / n);
+  const pos = ((dayNum % n) + n) % n;
+  const cur = permutation(cycle);
+  if (cur[0] === permutation(cycle - 1)[n - 1]) {
+    [cur[0], cur[1]] = [cur[1], cur[0]];
+  }
+  return SCENES[cur[pos]].id;
+}
+
+// DOM References
+const appEl = document.getElementById('app');
+const canvas = document.getElementById('world-canvas');
+const ctx = canvas.getContext('2d');
+
+const clockTimeEl = document.getElementById('clock-time');
+const clockDateEl = document.getElementById('clock-date');
+const weatherTempEl = document.getElementById('weather-temp');
+const weatherDescEl = document.getElementById('weather-desc');
+const locationLineEl = document.getElementById('location-line');
+const sceneLabelEl = document.getElementById('scene-label');
+const phaseLabelEl = document.getElementById('phase-label');
+const pm25BadgeEl = document.getElementById('pm25-badge');
+const pm25TextEl = document.getElementById('pm25-text');
+const pm25SourceEl = document.getElementById('pm25-source');
+
+const sceneControlsEl = document.getElementById('scene-controls');
+const btnAuto = document.getElementById('btn-auto');
+const btnRefresh = document.getElementById('btn-refresh');
+const btnFullscreen = document.getElementById('btn-fullscreen');
+const btnInstall = document.getElementById('btn-install');
+const btnHideControls = document.getElementById('btn-hide-controls');
+const btnShowControls = document.getElementById('btn-show-controls');
+const sceneButtons = Array.from(document.querySelectorAll('[data-scene]'));
+
+const shibaBubbleEl = document.getElementById('shiba-bubble');
+const catBubbleEl = document.getElementById('cat-bubble');
+
+// Application State
+const world = new WorldRenderer();
+const pets = new PetManager();
+
+let logicalH = 304;
+let isForcedLandscape = false;
+let mode = 'auto'; // 'auto' | 'manual'
+let activeSceneId = pickDailySceneId(getCurrentNow());
+let activeDateKey = getDateKey(getCurrentNow());
+let activePhaseId = getTimePhase(getCurrentNow());
+
+let weatherState = {
+  locationName: 'กำลังหาตำแหน่ง...',
+  tempC: 30,
+  pm25: 18,
+  pmMeta: classifyPm25(18),
+  condition: overrideWeather || 'clear',
+  windy: overrideWindy,
+  windSpeed: overrideWindy ? 24 : 9,
+  conditionLabel: 'กำลังซิงค์ข้อมูล...',
+};
+
+function resizeCanvas() {
+  const portrait = window.innerHeight > window.innerWidth;
+  isForcedLandscape = portrait;
+  appEl.classList.toggle('is-forced-landscape', isForcedLandscape);
+
+  const rawW = isForcedLandscape ? window.innerHeight : window.innerWidth;
+  const rawH = isForcedLandscape ? window.innerWidth : window.innerHeight;
+  const vw = Math.max(320, rawW);
+  const vh = Math.max(200, rawH);
+
+  logicalH = Math.max(220, Math.round((LOGICAL_W * vh) / vw));
+  canvas.width = LOGICAL_W;
+  canvas.height = logicalH;
+  ctx.imageSmoothingEnabled = false;
+  world.initStaticElements(LOGICAL_W, logicalH);
+  pets.reset(LOGICAL_W);
+}
+
+function getActiveSceneObj() {
+  return SCENES.find((s) => s.id === activeSceneId) || SCENES[0];
+}
+
+function updateTopRightClockAndMeta() {
+  const now = getCurrentNow();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  clockTimeEl.textContent = `${hh}:${mm}`;
+
+  const dayStr = DAYS_EN[now.getDay()];
+  const dateNum = now.getDate();
+  const monthStr = MONTHS_EN[now.getMonth()];
+  clockDateEl.textContent = `${dayStr} ${dateNum} ${monthStr}`;
+
+  const newDateKey = getDateKey(now);
+  const newPhase = getTimePhase(now);
+
+  let stateChanged = false;
+  if (newDateKey !== activeDateKey) {
+    // 00:00 - new day: back to auto mode with the new day's scene (even if a scene was picked by hand)
+    activeDateKey = newDateKey;
+    mode = 'auto';
+    activeSceneId = pickDailySceneId(now);
+    updateControlButtons();
+    stateChanged = true;
+  }
+  if (newPhase !== activePhaseId) {
+    activePhaseId = newPhase;
+    stateChanged = true;
+  }
+
+  sceneLabelEl.textContent = getActiveSceneObj().fullName;
+  phaseLabelEl.textContent = PHASE_LABELS[activePhaseId];
+}
+
+// ---- Pet outfits: rain (even when cold) > mask (bright sun + heavy dust) > sweater (< 29°C) ----
+const PM_MASK_THRESHOLD = 37.5; // µg/m³ - dusty = above Thai "starts affecting health" level
+const SUNNY_MAX_CLOUD = 60;     // % cloud cover - at or below this (with clear sky) counts as "แดดจ้า"
+const COLD_BELOW_C = 29;        // below this temperature the pets wear a sweater
+let outfitInitialized = false;
+let outfitChangedAt = 0;
+
+function isSunny(w) {
+  return w.condition === 'clear' && (typeof w.cloudCover !== 'number' || w.cloudCover <= SUNNY_MAX_CLOUD);
+}
+
+function pickOutfit(w) {
+  // 1) raining -> raincoat, regardless of temperature
+  if (w.condition === 'rain' || w.condition === 'thunderstorm') return 'rain';
+  // 2) mask only when it is bright/sunny AND the dust is heavy
+  if (isSunny(w) && typeof w.pm25 === 'number' && w.pm25 > PM_MASK_THRESHOLD) return 'mask';
+  // 3) cold (below 29°C) -> sweater
+  if (typeof w.tempC === 'number' && w.tempC < COLD_BELOW_C) return 'cold';
+  return 'none';
+}
+
+function updatePetOutfits() {
+  const outfit = pickOutfit(weatherState);
+  if (!pets.setOutfit(outfit)) {
+    outfitInitialized = true;
+    return;
+  }
+  if (outfitInitialized) {
+    const lines = {
+      rain: ['โฮ่ง! ใส่ชุดกันฝนแล้ว ไม่เปียกแน่!', 'เมี๊ยว~ ชุดกันฝนสีเหลืองน่ารักจัง'],
+      mask: ['โฮ่ง! ฝุ่นเยอะ ใส่หน้ากากไว้ก่อน!', 'เมี๊ยว.. ฝุ่นหนา ใส่แมสกันหน่อย'],
+      cold: [`โฮ่ง! ${weatherState.tempC}°C ใส่เสื้อกันหนาวอุ่นๆ!`, 'เมี๊ยว~ ใส่สเวตเตอร์ตัวโปรด'],
+      none: ['โฮ่ง! อากาศดีแล้ว ถอดชุดได้!', 'เมี๊ยว~ สบายตัวจัง'],
+    }[outfit];
+    pets.shiba.say(lines[0], 4.5);
+    pets.cat.say(lines[1], 4.5);
+    outfitChangedAt = Date.now();
+  }
+  outfitInitialized = true;
+}
+
+function updateWeatherUI() {
+  weatherTempEl.textContent = `${weatherState.tempC}°C`;
+  weatherDescEl.textContent = weatherState.conditionLabel;
+  locationLineEl.textContent = `📍 ${weatherState.locationName}`;
+
+  const pmText = weatherState.pm25 != null ? `${weatherState.pm25} µg/m³` : '-- µg/m³';
+  pm25TextEl.textContent = `PM2.5: ${pmText}`;
+  pm25BadgeEl.className = `pm25-badge ${weatherState.pmMeta?.badgeClass || 'is-good'}`;
+  pm25SourceEl.textContent = weatherState.pmSource || '';
+  updatePetOutfits();
+}
+
+function announcePetsRefresh() {
+  if (Date.now() - outfitChangedAt < 2500) return; // keep the "putting on clothes" line visible
+  const shibaLines = pickCharacterLines('shiba', weatherState, activeSceneId, activePhaseId);
+  const catLines = pickCharacterLines('cat', weatherState, activeSceneId, activePhaseId);
+  pets.shiba.say(shibaLines[Math.floor(Math.random() * shibaLines.length)], 4.5);
+  pets.cat.say(catLines[Math.floor(Math.random() * catLines.length)], 4.5);
+}
+
+function updateControlButtons() {
+  btnAuto.classList.toggle('is-active', mode === 'auto');
+  for (const btn of sceneButtons) {
+    btn.classList.toggle('is-active', mode === 'manual' && btn.dataset.scene === activeSceneId);
+  }
+  sceneLabelEl.textContent = getActiveSceneObj().fullName;
+}
+
+let refreshToken = 0;
+let lastRefreshAt = 0;
+let locationDenied = false;
+
+function applyOverrides(state) {
+  if (overrideWeather) {
+    state.condition = overrideWeather;
+    if (overrideWeather === 'rain') state.conditionLabel = 'ฝนตก';
+    if (overrideWeather === 'thunderstorm') state.conditionLabel = 'พายุฝนฟ้าคะนอง';
+    if (overrideWeather === 'fog') state.conditionLabel = 'มีหมอก';
+    if (overrideWeather === 'cloudy') state.conditionLabel = 'มีเมฆมาก';
+    if (overrideWeather === 'clear') state.conditionLabel = 'แดดจ้า / ฟ้าโปร่ง';
+    state.cloudCover = overrideWeather === 'clear' ? 10 : Math.max(state.cloudCover || 0, 80);
+  }
+  if (overrideWindy) {
+    state.windy = true;
+    state.windSpeed = Math.max(state.windSpeed || 0, 24);
+  }
+  if (Number.isFinite(overrideTemp)) state.tempC = overrideTemp;
+  if (Number.isFinite(overridePm)) {
+    state.pm25 = overridePm;
+    state.pmMeta = classifyPm25(overridePm);
+    state.pmSource = 'ค่าทดสอบ (URL)';
+  }
+  return state;
+}
+
+async function applyCoords(coords) {
+  try {
+    const data = applyOverrides(await fetchWeatherAndAirQuality(coords));
+    weatherState = data;
+    if (!coords.isFallback) {
+      writeCachedLocation(coords.lat, coords.lon, data.locationBaseName);
+    }
+  } catch (err) {
+    console.warn('Weather fetch error, keeping current state:', err);
+    if (weatherState.conditionLabel === 'กำลังซิงค์ข้อมูล...') {
+      weatherState.conditionLabel = 'ท้องฟ้าแจ่มใส';
+    }
+  }
+  updateWeatherUI();
+}
+
+// force = true -> ignore any cached GPS fix (used by the refresh button / tapping the location line)
+async function refreshWeatherData(force = false) {
+  const token = ++refreshToken;
+  lastRefreshAt = Date.now();
+  if (force) locationLineEl.textContent = '📍 กำลังหาตำแหน่ง...';
+
+  const geoPromise = acquireGeolocation(force);
+  // Give GPS/network location a short head start; otherwise show an approximate result right away.
+  const first = await Promise.race([geoPromise, sleep(3500).then(() => null)]);
+
+  if (first && first.coords) {
+    locationDenied = false;
+    await applyCoords(first.coords);
+  } else {
+    if (first && first.error && first.error.code === 1) locationDenied = true;
+    await applyCoords(await getFallbackCoords());
+    if (!first) {
+      // location still pending (e.g. permission prompt open) - upgrade the display when it arrives
+      const late = await geoPromise;
+      if (token === refreshToken) {
+        if (late.coords) {
+          locationDenied = false;
+          await applyCoords(late.coords);
+        } else if (late.error && late.error.code === 1) {
+          locationDenied = true;
+        }
+      }
+    }
+  }
+  if (token === refreshToken) announcePetsRefresh();
+}
+
+function updateSpeechBubbleDOM(pet, bubbleEl, groundY) {
+  if (pet.speechTimer <= 0 || !pet.speechText) {
+    bubbleEl.classList.add('is-hidden');
+    return;
+  }
+
+  const textEl = bubbleEl.querySelector('.speech-text');
+  if (textEl.textContent !== pet.speechText) {
+    textEl.textContent = pet.speechText;
+  }
+  bubbleEl.classList.remove('is-hidden');
+
+  const cw = canvas.clientWidth || window.innerWidth;
+  const ch = canvas.clientHeight || window.innerHeight;
+  const anchor = pet.getMouthAnchor(groundY);
+  const rawX = (anchor.x / LOGICAL_W) * cw;
+  const rawY = (anchor.y / logicalH) * ch;
+
+  const bubbleW = bubbleEl.offsetWidth || 120;
+  const halfW = bubbleW / 2;
+  const margin = 10;
+  const clampedX = Math.max(halfW + margin, Math.min(cw - halfW - margin, rawX));
+  const clampedY = Math.max(54, rawY - 8);
+
+  bubbleEl.style.left = `${Math.round(clampedX)}px`;
+  bubbleEl.style.top = `${Math.round(clampedY)}px`;
+
+  // Shift tail horizontally so it keeps pointing directly at the mouth even when clamped!
+  const tailEl = bubbleEl.querySelector('.speech-tail');
+  if (tailEl) {
+    const tailOffset = Math.max(-halfW + 14, Math.min(halfW - 14, rawX - clampedX));
+    tailEl.style.left = `calc(50% + ${Math.round(tailOffset)}px)`;
+  }
+}
+
+function updatePetAutonomousSpeech() {
+  const checkPet = (pet, id) => {
+    if (pet.nextSpeechCooldown <= 0 && pet.speechTimer <= 0) {
+      const lines = pickCharacterLines(id, weatherState, activeSceneId, activePhaseId);
+      const chosen = lines[Math.floor(Math.random() * lines.length)];
+      pet.say(chosen, 4.3);
+      pet.nextSpeechCooldown = 5.5 + Math.random() * 5.0;
+    }
+  };
+  checkPet(pets.shiba, 'shiba');
+  checkPet(pets.cat, 'cat');
+}
+
+// ---- Collapsible info panel (tap to hide everything except the clock) ----
+const infoPanelEl = document.getElementById('top-right-info');
+const INFO_COLLAPSE_KEY = 'pwrpg.infoCollapsed.v1';
+
+function setInfoCollapsed(collapsed, save = true) {
+  infoPanelEl.classList.toggle('is-collapsed', collapsed);
+  infoPanelEl.setAttribute('aria-expanded', String(!collapsed));
+  if (!save) return;
+  try { localStorage.setItem(INFO_COLLAPSE_KEY, collapsed ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+
+(function initInfoPanel() {
+  let saved = null;
+  try { saved = localStorage.getItem(INFO_COLLAPSE_KEY); } catch { /* storage unavailable */ }
+  const small = window.matchMedia('(max-width: 680px), (max-height: 480px)').matches;
+  setInfoCollapsed(saved === null ? small : saved === '1', false);
+  infoPanelEl.addEventListener('click', () => {
+    setInfoCollapsed(!infoPanelEl.classList.contains('is-collapsed'));
+  });
+})();
+
+// ---- Every 5 minutes (on :00, :05, :10 ...) the pets take turns saying the time / temperature ----
+const ANNOUNCE_EVERY_MIN = 5;
+let lastAnnounceSlot = Math.floor(getCurrentNow().getTime() / (ANNOUNCE_EVERY_MIN * 60000));
+
+function announceTimeAndTemp() {
+  const now = getCurrentNow();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const t = weatherState.tempC;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  const timeLines = {
+    shiba: [`โฮ่ง! ตอนนี้ ${hh}:${mm} น. แล้วนะ!`, `บ๊อก! เวลา ${hh}:${mm} น. แล้ว`, `โฮ่งๆ ${hh}:${mm} น. แล้วเด้อ`],
+    cat: [`เมี๊ยว~ ตอนนี้ ${hh}:${mm} น. แล้วนะ`, `แง้ว~ เวลา ${hh}:${mm} น. แล้วจ้า`, `เมี๊ยว ${hh}:${mm} น. แล้วนะนุด`],
+  };
+  const tempLines = {
+    shiba: [`โฮ่ง! ตอนนี้ ${t}°C`, `บ๊อก! อุณหภูมิ ${t}°C นะ`, `โฮ่งๆ วัดได้ ${t}°C!`],
+    cat: [`เมี๊ยว~ ตอนนี้ ${t}°C`, `แง้ว~ อุณหภูมิ ${t}°C จ้า`, `เมี๊ยว ข้างนอก ${t}°C นะ`],
+  };
+
+  // random who says what: one pet gives the time, the other the temperature (or one pet says both)
+  const order = Math.random() < 0.5 ? ['shiba', 'cat'] : ['cat', 'shiba'];
+  const timeFirst = Math.random() < 0.5;
+  const first = order[0];
+  const second = order[1];
+  const sayFor = (who, kind, delayMs) => {
+    const text = pick(kind === 'time' ? timeLines[who] : tempLines[who]);
+    setTimeout(() => pets[who].say(text, 4.6), delayMs);
+  };
+  if (Math.random() < 0.7) {
+    sayFor(first, timeFirst ? 'time' : 'temp', 0);
+    sayFor(second, timeFirst ? 'temp' : 'time', 2600);
+  } else {
+    sayFor(first, 'time', 0);
+    sayFor(first, 'temp', 4800);
+  }
+}
+
+// Every 30 min (:00 / :30) the garbage pile comes back at the 7-Eleven and the truck comes again
+let lastTrashSlot = Math.floor(getCurrentNow().getTime() / (30 * 60000));
+function checkTrashSlot() {
+  const slot = Math.floor(getCurrentNow().getTime() / (30 * 60000));
+  if (slot !== lastTrashSlot) {
+    lastTrashSlot = slot;
+    world.startTrashCycle();
+  }
+}
+
+function checkFiveMinuteAnnounce() {
+  const slot = Math.floor(getCurrentNow().getTime() / (ANNOUNCE_EVERY_MIN * 60000));
+  if (slot !== lastAnnounceSlot) {
+    lastAnnounceSlot = slot;
+    announceTimeAndTemp();
+  }
+}
+
+// Event Listeners
+btnAuto.addEventListener('click', () => {
+  mode = 'auto';
+  activeSceneId = pickDailySceneId(getCurrentNow());
+  updateControlButtons();
+  announcePetsRefresh();
+});
+
+for (const btn of sceneButtons) {
+  btn.addEventListener('click', () => {
+    mode = 'manual';
+    activeSceneId = btn.dataset.scene;
+    updateControlButtons();
+    announcePetsRefresh();
+  });
+}
+
+btnRefresh.addEventListener('click', () => {
+  pets.reset(LOGICAL_W);
+  world.resetDynamicActors(LOGICAL_W, logicalH);
+  world.startTrashCycle();   // preview: garbage pile + truck again
+  world.forceRedLight();     // preview: traffic light turns red
+  pets.shiba.say('รีเฟรชข้อมูลแล้ว! โฮ่ง!', 3.6);
+  pets.cat.say('อัปเดตอากาศใหม่! เมี๊ยว~', 3.6);
+  refreshWeatherData(true);
+});
+
+btnHideControls.addEventListener('click', () => {
+  sceneControlsEl.classList.add('is-hidden');
+  btnShowControls.classList.remove('is-hidden');
+});
+
+btnShowControls.addEventListener('click', () => {
+  sceneControlsEl.classList.remove('is-hidden');
+  btnShowControls.classList.add('is-hidden');
+});
+
+canvas.addEventListener('click', (e) => {
+  let localX;
+  let localY;
+  let cw;
+  let ch;
+  if (isForcedLandscape) {
+    cw = window.innerHeight;
+    ch = window.innerWidth;
+    localX = e.clientY;
+    localY = window.innerWidth - e.clientX;
+  } else {
+    const rect = canvas.getBoundingClientRect();
+    cw = rect.width;
+    ch = rect.height;
+    localX = e.clientX - rect.left;
+    localY = e.clientY - rect.top;
+  }
+  const lx = (localX / cw) * LOGICAL_W;
+  const ly = (localY / ch) * logicalH;
+  const groundY = Math.round(logicalH * 0.84);
+  const hit = pets.hitTest(lx, ly, groundY);
+  if (hit) {
+    hit.reactToTap(pickJumpLine(hit.id), pickBellyLine(hit.id));
+  }
+});
+
+// =========================================================================
+// Fullscreen + Landscape Orientation Lock + PWA Install
+// =========================================================================
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function updateFullscreenButton() {
+  if (btnFullscreen) {
+    btnFullscreen.classList.toggle('is-hidden', isFullscreenActive());
+  }
+}
+
+async function lockLandscapeOrientation() {
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+    } else if (screen.lockOrientation) {
+      screen.lockOrientation('landscape');
+    }
+  } catch {
+    // Fallback handled automatically by isForcedLandscape CSS rotation if still portrait
+  }
+}
+
+async function enterFullscreenLandscape() {
+  const el = document.documentElement;
+  try {
+    if (!isFullscreenActive()) {
+      if (el.requestFullscreen) {
+        await el.requestFullscreen({ navigationUI: 'hide' });
+      } else if (el.webkitRequestFullscreen) {
+        el.webkitRequestFullscreen();
+      }
+    }
+  } catch {
+    // Fullscreen blocked or unsupported
+  }
+  await lockLandscapeOrientation();
+  updateFullscreenButton();
+  resizeCanvas();
+}
+
+if (btnFullscreen) {
+  btnFullscreen.addEventListener('click', () => {
+    enterFullscreenLandscape();
+  });
+}
+
+document.addEventListener('fullscreenchange', () => {
+  updateFullscreenButton();
+  resizeCanvas();
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  updateFullscreenButton();
+  resizeCanvas();
+});
+
+const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function isStandaloneApp() {
+  return (
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true
+  );
+}
+
+const startHintEl = document.getElementById('start-hint');
+const toastEl = document.getElementById('toast');
+let toastTimer = null;
+
+function showToast(msg, ms = 5200) {
+  if (!toastEl) return;
+  toastEl.textContent = msg;
+  toastEl.classList.remove('is-hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.add('is-hidden'), ms);
+}
+
+function hideStartHint() {
+  if (startHintEl) startHintEl.classList.add('is-hidden');
+}
+
+if (isStandaloneApp()) {
+  // Installed app: manifest already gives fullscreen + landscape. Re-assert the lock and drop the extra buttons.
+  if (btnFullscreen) btnFullscreen.classList.add('is-hidden');
+  lockLandscapeOrientation();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') lockLandscapeOrientation();
+  });
+} else if (isTouchDevice) {
+  // Browsers only allow fullscreen/orientation-lock inside a user gesture. Touch "pointerdown" does NOT count
+  // as activation (that's why the old first-tap trick silently failed) - "pointerup" / "touchend" / "click" do.
+  const canFullscreen = Boolean(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (canFullscreen && startHintEl) startHintEl.classList.remove('is-hidden');
+  let attempts = 0;
+  const onGesture = async () => {
+    if (isFullscreenActive()) return cleanupGesture();
+    attempts += 1;
+    await enterFullscreenLandscape();
+    if (isFullscreenActive() || attempts >= 3) cleanupGesture();
+  };
+  const gestureEvents = ['pointerup', 'touchend', 'click'];
+  function cleanupGesture() {
+    for (const ev of gestureEvents) window.removeEventListener(ev, onGesture, true);
+    hideStartHint();
+  }
+  if (canFullscreen) {
+    for (const ev of gestureEvents) window.addEventListener(ev, onGesture, { capture: true, passive: true });
+  }
+}
+
+// ---- Install to home screen ----
+let deferredInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (btnInstall && !isStandaloneApp()) btnInstall.classList.remove('is-hidden');
+});
+
+function installInstructions() {
+  const secure = window.isSecureContext;
+  if (!secure) return 'ต้องเปิดเว็บผ่าน https:// เท่านั้น จึงจะติดตั้งลงหน้าจอหลักได้';
+  if (isIOS) return 'iPhone/iPad: แตะปุ่มแชร์ (⬆︎) ใน Safari แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"';
+  return 'แตะเมนู ⋮ ของเบราว์เซอร์ แล้วเลือก "ติดตั้งแอป" หรือ "เพิ่มลงหน้าจอหลัก"';
+}
+
+if (btnInstall) {
+  // Show the button even when the browser never fires beforeinstallprompt (iOS Safari etc.) so there's always a way in.
+  if (!isStandaloneApp()) {
+    setTimeout(() => {
+      if (!isStandaloneApp()) btnInstall.classList.remove('is-hidden');
+    }, 2500);
+  }
+  btnInstall.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) {
+      showToast(installInstructions(), 7000);
+      return;
+    }
+    deferredInstallPrompt.prompt();
+    try {
+      await deferredInstallPrompt.userChoice;
+    } catch {
+      // ignore
+    }
+    deferredInstallPrompt = null;
+    btnInstall.classList.add('is-hidden');
+  });
+}
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  if (btnInstall) btnInstall.classList.add('is-hidden');
+  showToast('ติดตั้งแล้ว! เปิดจากหน้าจอหลักได้เลย 🎉', 4000);
+});
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadedForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloadedForUpdate) {
+      reloadedForUpdate = true;
+      location.reload(); // a new app version just took over - load it
+    }
+  });
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ---- Location: tap the location line to re-locate; auto re-locate when coming back to the app ----
+locationLineEl.addEventListener('click', async (e) => {
+  e.stopPropagation(); // don't collapse the panel when re-locating
+  await refreshWeatherData(true);
+  if (locationDenied) {
+    showToast('ยังเข้าถึงตำแหน่งไม่ได้ — เปิดสิทธิ์ "ตำแหน่ง" ให้เว็บนี้ในการตั้งค่าเบราว์เซอร์ แล้วลองใหม่', 7000);
+  } else if (!window.isSecureContext) {
+    showToast('ต้องเปิดผ่าน https:// เบราว์เซอร์จึงจะให้ใช้ตำแหน่งได้', 6000);
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  updateTopRightClockAndMeta(); // catches a missed midnight while the app was in the background
+  if (Date.now() - lastRefreshAt > 5 * 60 * 1000) refreshWeatherData();
+});
+
+if (navigator.permissions && navigator.permissions.query) {
+  navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+    status.addEventListener('change', () => {
+      if (status.state === 'granted') refreshWeatherData(true);
+    });
+  }).catch(() => {});
+}
+
+window.addEventListener('resize', resizeCanvas);
+window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+// Main Loop
+let lastTs = performance.now();
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000);
+  lastTs = ts;
+
+  const groundY = Math.round(logicalH * 0.84);
+  const isRaining = weatherState.condition === 'rain' || weatherState.condition === 'thunderstorm';
+
+  world.update(dt, LOGICAL_W, logicalH, activeSceneId, weatherState);
+  pets.update(dt, LOGICAL_W, isRaining);
+  updatePetAutonomousSpeech();
+
+  ctx.clearRect(0, 0, LOGICAL_W, logicalH);
+  world.draw(ctx, LOGICAL_W, logicalH, activeSceneId, activePhaseId, weatherState);
+  pets.draw(ctx, groundY);
+  world.drawForeground(ctx, LOGICAL_W, logicalH, activeSceneId, activePhaseId);
+
+  updateSpeechBubbleDOM(pets.shiba, shibaBubbleEl, groundY + 1);
+  updateSpeechBubbleDOM(pets.cat, catBubbleEl, groundY - 2);
+
+  requestAnimationFrame(frame);
+}
+
+// =========================================================================
+// Keep Screen Awake (Screen Wake Lock API + Old Mobile NoSleep Fallback)
+// =========================================================================
+let wakeLockSentinel = null;
+let fallbackNoSleepActive = false;
+
+async function requestNativeWakeLock() {
+  if (!('wakeLock' in navigator)) return false;
+  try {
+    if (wakeLockSentinel && !wakeLockSentinel.released) return true;
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function startFallbackVideoNoSleep() {
+  if (fallbackNoSleepActive) return;
+  try {
+    const c = document.createElement('canvas');
+    c.width = 2;
+    c.height = 2;
+    const cctx = c.getContext('2d');
+    if (!c.captureStream) return;
+    let flip = false;
+    cctx.fillStyle = '#000000';
+    cctx.fillRect(0, 0, 2, 2);
+
+    const stream = c.captureStream(1);
+    const vid = document.createElement('video');
+    vid.setAttribute('playsinline', '');
+    vid.setAttribute('muted', '');
+    vid.muted = true;
+    vid.loop = true;
+    vid.srcObject = stream;
+    vid.style.position = 'fixed';
+    vid.style.width = '1px';
+    vid.style.height = '1px';
+    vid.style.opacity = '0.001';
+    vid.style.pointerEvents = 'none';
+    document.body.appendChild(vid);
+
+    const playPromise = vid.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise.then(() => {
+        fallbackNoSleepActive = true;
+        setInterval(() => {
+          flip = !flip;
+          cctx.fillStyle = flip ? '#010101' : '#000000';
+          cctx.fillRect(0, 0, 1, 1);
+        }, 15000);
+      }).catch(() => {
+        vid.remove();
+      });
+    }
+  } catch {
+    // Ignore unsupported stream
+  }
+}
+
+async function activateKeepAwake() {
+  const ok = await requestNativeWakeLock();
+  if (!ok) {
+    startFallbackVideoNoSleep();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    activateKeepAwake();
+  }
+});
+
+window.addEventListener('pointerdown', activateKeepAwake, { passive: true });
+window.addEventListener('touchstart', activateKeepAwake, { passive: true });
+
+async function init() {
+  resizeCanvas();
+  updateControlButtons();
+  updateTopRightClockAndMeta();
+  updateWeatherUI();
+  activateKeepAwake();
+
+  try {
+    await pets.loadAll();
+  } catch (err) {
+    console.error('Failed to load pet sprite sheets:', err);
+  }
+  try {
+    await world.loadSprites();
+  } catch (err) {
+    console.error('Failed to load scene sprites:', err);
+  }
+
+  // Initial playful greeting
+  pets.shiba.say('โฮ่ง! ยินดีต้อนรับ!', 3.6);
+  pets.cat.say('เมี๊ยว~ เช็คอากาศกัน!', 3.8);
+
+  refreshWeatherData();
+  setInterval(() => { updateTopRightClockAndMeta(); checkFiveMinuteAnnounce(); checkTrashSlot(); }, 1000);
+  setInterval(() => refreshWeatherData(), HOURLY_REFRESH_MS);
+
+  requestAnimationFrame(frame);
+}
+
+init();
+})();
+</script>
+</body>
+</html>
