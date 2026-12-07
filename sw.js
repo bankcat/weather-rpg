@@ -1,9 +1,9 @@
 /* Pixel Weather RPG - service worker
    - App shell: cache-first (opens instantly / works offline)
-   - Weather, air-quality, geocode & IP APIs: always network (never cached, so data is never stale)
+   - Weather, air-quality (WAQI/AQICN, Air4Thai), geocode & IP APIs: always network (never cached, so data is never stale)
    - Google Fonts: stale-while-revalidate
    Bump CACHE_VERSION whenever you change index.html so installed apps pick up the update. */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3.3';
 const SHELL_CACHE = `pwrpg-shell-${CACHE_VERSION}`;
 const FONT_CACHE = `pwrpg-fonts-${CACHE_VERSION}`;
 const SHELL = [
@@ -13,6 +13,21 @@ const SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
+  './sprites/shiba-normal.png',
+  './sprites/shiba-rain.png',
+  './sprites/shiba-mask.png',
+  './sprites/shiba-cold.png',
+  './sprites/shiba-belly.png',
+  './sprites/cat-normal.png',
+  './sprites/cat-rain.png',
+  './sprites/cat-mask.png',
+  './sprites/cat-cold.png',
+  './sprites/cat-belly.png',
+  './sprites/garbage-truck.png',
+  './sprites/garbage-bags.png',
+  './sprites/traffic-light-red.png',
+  './sprites/traffic-light-yellow.png',
+  './sprites/traffic-light-green.png',
 ];
 
 self.addEventListener('install', (event) => {
