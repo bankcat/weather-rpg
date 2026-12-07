@@ -506,7 +506,7 @@ body {
       <div id="pm25-source" class="info-line info-line--muted pm-source"></div>
     </aside>
 
-    <div id="version-tag" class="version-tag" aria-hidden="true">v3.7</div>
+    <div id="version-tag" class="version-tag" aria-hidden="true">v3.8</div>
     <div id="start-hint" class="start-hint is-hidden">👆 แตะหน้าจอ 1 ครั้ง เพื่อเต็มจอแนวนอน</div>
     <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
   </div>
@@ -2697,17 +2697,11 @@ class WorldRenderer {
     ctx.restore();
   }
 
-  drawMountainWildlife(ctx, W, H, horizonY, groundY, phaseId, weather) {
-    const mt = this.mt;
-    const isEve = phaseId === 'evening';
-    const isNight = phaseId === 'night';
-    if (!mt.trees) mt.trees = this.mtBuildTrees(groundY);
-
-    // ---------------- lake ----------------
+  mtLakeLeft(W, groundY) {
     const cxA = W * 0.84, rxA = W * 0.19, cyA = groundY - 50, ryA = 24;
     const bx0 = W * 0.575;
-    const top = groundY - 74, bot = groundY - 10;
-    const leftAt = (y) => {
+    const bot = groundY - 10;
+    return (y) => {
       let left = null;
       const dy = y - cyA;
       if (Math.abs(dy) <= ryA) left = cxA - rxA * Math.sqrt(1 - (dy / ryA) * (dy / ryA));
@@ -2718,23 +2712,160 @@ class WorldRenderer {
       }
       return left;
     };
+  }
+
+  // lake + forest + log never change within a phase, so they are painted once into an offscreen canvas
+  buildMtLayer(W, H, horizonY, groundY, phaseId, weather, mt) {
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const isEve = phaseId === 'evening';
+    const isNight = phaseId === 'night';
+    const leftAt = this.mtLakeLeft(W, groundY);
+    const top = groundY - 74, bot = groundY - 10;
+    // ---- far peaks, meadow and ridge pines ----
+    {
+    // Towering distant jagged peaks
+    const peakFar = isNight ? '#1d2747' : isEve ? '#594878' : '#7395b8';
+    const peakMid = isNight ? '#162138' : isEve ? '#413a63' : '#537396';
+    drawPolygonPx(g, [
+      [0, horizonY + 12],
+      [0, horizonY - 24],
+      [Math.round(W * 0.16), horizonY - 68],
+      [Math.round(W * 0.31), horizonY - 34],
+      [Math.round(W * 0.48), horizonY - 82],
+      [Math.round(W * 0.66), horizonY - 36],
+      [Math.round(W * 0.84), horizonY - 72],
+      [W, horizonY - 28],
+      [W, horizonY + 12],
+    ], peakFar);
+
+    // Snow/mist caps on highest peaks
+    const capColor = isNight ? '#68799c' : isEve ? '#f0bba5' : '#eef7ff';
+    for (const [px, py] of [
+      [Math.round(W * 0.16), horizonY - 68],
+      [Math.round(W * 0.48), horizonY - 82],
+      [Math.round(W * 0.84), horizonY - 72],
+    ]) {
+      drawPolygonPx(g, [[px, py], [px - 14, py + 18], [px + 14, py + 18]], capColor);
+    }
+
+    drawPolygonPx(g, [
+      [0, horizonY + 16],
+      [Math.round(W * 0.22), horizonY - 30],
+      [Math.round(W * 0.40), horizonY - 18],
+      [Math.round(W * 0.64), horizonY - 42],
+      [Math.round(W * 0.90), horizonY - 22],
+      [W, horizonY - 12],
+      [W, horizonY + 16],
+    ], peakMid);
+
+    // Alpine Meadow (ลานหญ้า)
+    const meadowTop = isNight ? '#1a3827' : isEve ? '#4d6b30' : '#54a644';
+    const meadowBot = isNight ? '#12291c' : isEve ? '#3b5422' : '#408c34';
+    g.fillStyle = meadowTop;
+    g.fillRect(0, horizonY + 4, W, groundY - horizonY);
+    g.fillStyle = meadowBot;
+    g.fillRect(0, groundY - 4, W, H - groundY + 4);
+
+    // Pine Forest (ป่าสน) along ridge
+    const pineSway = 0;
+    const pineDark = isNight ? '#0e241b' : isEve ? '#223d28' : '#265c36';
+    const pineLight = isNight ? '#163628' : isEve ? '#315435' : '#357d47';
+    for (let px = 12; px < W; px += 20) {
+      const treeH = 22 + ((px * 7) % 14);
+      const baseY = horizonY + 10 + ((px * 3) % 8);
+      g.fillStyle = '#472f21';
+      g.fillRect(px - 1, baseY - 4, 3, 5);
+      for (let tier = 0; tier < 3; tier++) {
+        const w = 13 - tier * 3;
+        const ty = baseY - 4 - tier * 7;
+        drawPolygonPx(g, [
+          [px + pineSway, ty - 10],
+          [px - w, ty],
+          [px + w, ty],
+        ], tier % 2 === 0 ? pineDark : pineLight);
+      }
+    }
+
+    }
+    // ---------------- lake ----------------
     const rim = isNight ? '#2c3b2a' : isEve ? '#6f6a3c' : '#7e8f4a';
     const deep = isNight ? '#0f2f45' : isEve ? '#25869c' : '#0fa3b7';
     const mid = isNight ? '#15405a' : isEve ? '#2f9bb0' : '#1fb7c8';
-    ctx.fillStyle = rim;
+    g.fillStyle = rim;
     for (let y = top - 1; y <= bot + 1; y++) {
       const l = leftAt(Math.min(bot, Math.max(top, y)));
       if (l == null) continue;
       const left = Math.round(l) - 2;
-      ctx.fillRect(left, y, W - left, 1);
+      g.fillRect(left, y, W - left, 1);
     }
     for (let y = top; y <= bot; y++) {
       const l = leftAt(y);
       if (l == null) continue;
       const left = Math.round(l);
-      ctx.fillStyle = (y - top) % 9 < 4 ? deep : mid;
-      ctx.fillRect(left, y, W - left, 1);
+      g.fillStyle = (y - top) % 9 < 4 ? deep : mid;
+      g.fillRect(left, y, W - left, 1);
     }
+    // ---------------- forest (big trees on the left) ----------------
+    const pineDark = isNight ? '#0c2217' : isEve ? '#1f3a26' : '#245a35';
+    const pineLight = isNight ? '#143225' : isEve ? '#2e5233' : '#2f7a45';
+    const leafDark = isNight ? '#16381f' : isEve ? '#3b5f2a' : '#3d8a36';
+    const leafLight = isNight ? '#1f4a2a' : isEve ? '#587a33' : '#5fb04a';
+    const trunk = isNight ? '#2a1d14' : '#5a3d28';
+    const sway = 0;
+    for (const t of mt.trees) {
+      const bY = groundY - t.base;
+      if (t.kind === 'pine') {
+        g.fillStyle = trunk;
+        g.fillRect(Math.round(t.x) - 2, bY - 10, 4, 12);
+        const tiers = 4;
+        const tierH = t.h / tiers;
+        for (let k = 0; k < tiers; k++) {
+          const y0 = bY - 8 - k * tierH * 0.8;
+          const hw = Math.round(t.h * 0.24 * (1 - k * 0.2));
+          drawPolygonPx(g, [[Math.round(t.x) + (k === tiers - 1 ? sway : 0), Math.round(y0 - tierH * 1.15)], [Math.round(t.x) - hw, Math.round(y0)], [Math.round(t.x) + hw, Math.round(y0)]], (k + t.tone) % 2 === 0 ? pineDark : pineLight);
+        }
+      } else {
+        const r = Math.round(t.h * 0.24);
+        g.fillStyle = trunk;
+        g.fillRect(Math.round(t.x) - 2, Math.round(bY - t.h * 0.5), 4, Math.round(t.h * 0.5) + 2);
+        drawCirclePx(g, t.x - r * 0.5, bY - t.h * 0.58, Math.round(r * 0.8), leafDark);
+        drawCirclePx(g, t.x + r * 0.5, bY - t.h * 0.62, Math.round(r * 0.8), leafDark);
+        drawCirclePx(g, t.x, bY - t.h * 0.76, r, t.tone ? leafLight : leafDark);
+        drawCirclePx(g, t.x - r * 0.3, bY - t.h * 0.8, Math.round(r * 0.55), leafLight);
+      }
+    }
+    // fallen log + stump
+    g.fillStyle = isNight ? '#2e2018' : '#7a5232';
+    g.fillRect(34, groundY - 17, 34, 7);
+    g.fillStyle = isNight ? '#4a3524' : '#b88a5a';
+    g.fillRect(34, groundY - 17, 4, 7);
+    g.fillStyle = isNight ? '#2e2018' : '#6b4527';
+    g.fillRect(176, groundY - 16, 11, 7);
+    g.fillStyle = isNight ? '#4a3524' : '#c79c6b';
+    g.fillRect(176, groundY - 17, 11, 2);
+
+    return cv;
+  }
+
+  drawMountainWildlife(ctx, W, H, horizonY, groundY, phaseId, weather) {
+    const mt = this.mt;
+    const isEve = phaseId === 'evening';
+    const isNight = phaseId === 'night';
+    if (!mt.trees) mt.trees = this.mtBuildTrees(groundY);
+
+    // ---------------- lake + forest (cached) ----------------
+    const layerKey = `${phaseId}|${W}|${H}|${horizonY}|${groundY}`;
+    if (mt.layerKey !== layerKey) {
+      mt.layer = this.buildMtLayer(W, H, horizonY, groundY, phaseId, weather, mt);
+      mt.layerKey = layerKey;
+    }
+    ctx.drawImage(mt.layer, 0, 0);
+    const leftAt = this.mtLakeLeft(W, groundY);
+    const top = groundY - 74, bot = groundY - 10;
     // shimmering light dashes
     ctx.fillStyle = isNight ? 'rgba(190, 215, 255, 0.28)' : 'rgba(255, 255, 255, 0.45)';
     for (let i = 0; i < 16; i++) {
@@ -2746,44 +2877,6 @@ class WorldRenderer {
       ctx.fillRect(Math.round(x), y, 5 + (i % 3) * 2, 1);
     }
 
-    // ---------------- forest (big trees on the left) ----------------
-    const pineDark = isNight ? '#0c2217' : isEve ? '#1f3a26' : '#245a35';
-    const pineLight = isNight ? '#143225' : isEve ? '#2e5233' : '#2f7a45';
-    const leafDark = isNight ? '#16381f' : isEve ? '#3b5f2a' : '#3d8a36';
-    const leafLight = isNight ? '#1f4a2a' : isEve ? '#587a33' : '#5fb04a';
-    const trunk = isNight ? '#2a1d14' : '#5a3d28';
-    const sway = Math.round(Math.sin(this.time * (weather.windy ? 4 : 1.4)));
-    for (const t of mt.trees) {
-      const bY = groundY - t.base;
-      if (t.kind === 'pine') {
-        ctx.fillStyle = trunk;
-        ctx.fillRect(Math.round(t.x) - 2, bY - 10, 4, 12);
-        const tiers = 4;
-        const tierH = t.h / tiers;
-        for (let k = 0; k < tiers; k++) {
-          const y0 = bY - 8 - k * tierH * 0.8;
-          const hw = Math.round(t.h * 0.24 * (1 - k * 0.2));
-          drawPolygonPx(ctx, [[Math.round(t.x) + (k === tiers - 1 ? sway : 0), Math.round(y0 - tierH * 1.15)], [Math.round(t.x) - hw, Math.round(y0)], [Math.round(t.x) + hw, Math.round(y0)]], (k + t.tone) % 2 === 0 ? pineDark : pineLight);
-        }
-      } else {
-        const r = Math.round(t.h * 0.24);
-        ctx.fillStyle = trunk;
-        ctx.fillRect(Math.round(t.x) - 2, Math.round(bY - t.h * 0.5), 4, Math.round(t.h * 0.5) + 2);
-        drawCirclePx(ctx, t.x - r * 0.5, bY - t.h * 0.58, Math.round(r * 0.8), leafDark);
-        drawCirclePx(ctx, t.x + r * 0.5, bY - t.h * 0.62, Math.round(r * 0.8), leafDark);
-        drawCirclePx(ctx, t.x, bY - t.h * 0.76, r, t.tone ? leafLight : leafDark);
-        drawCirclePx(ctx, t.x - r * 0.3, bY - t.h * 0.8, Math.round(r * 0.55), leafLight);
-      }
-    }
-    // fallen log + stump
-    ctx.fillStyle = isNight ? '#2e2018' : '#7a5232';
-    ctx.fillRect(34, groundY - 17, 34, 7);
-    ctx.fillStyle = isNight ? '#4a3524' : '#b88a5a';
-    ctx.fillRect(34, groundY - 17, 4, 7);
-    ctx.fillStyle = isNight ? '#2e2018' : '#6b4527';
-    ctx.fillRect(176, groundY - 16, 11, 7);
-    ctx.fillStyle = isNight ? '#4a3524' : '#c79c6b';
-    ctx.fillRect(176, groundY - 17, 11, 2);
 
     // ---------------- lion on the rock ----------------
     const lion = mt.lion;
@@ -3774,69 +3867,6 @@ class WorldRenderer {
 
     // Flock of 8 small birds (bats after 20:00) crossing the sky
     this.drawSkyFlock(ctx, phaseId);
-
-    // Towering distant jagged peaks
-    const peakFar = isNight ? '#1d2747' : isEve ? '#594878' : '#7395b8';
-    const peakMid = isNight ? '#162138' : isEve ? '#413a63' : '#537396';
-    drawPolygonPx(ctx, [
-      [0, horizonY + 12],
-      [0, horizonY - 24],
-      [Math.round(W * 0.16), horizonY - 68],
-      [Math.round(W * 0.31), horizonY - 34],
-      [Math.round(W * 0.48), horizonY - 82],
-      [Math.round(W * 0.66), horizonY - 36],
-      [Math.round(W * 0.84), horizonY - 72],
-      [W, horizonY - 28],
-      [W, horizonY + 12],
-    ], peakFar);
-
-    // Snow/mist caps on highest peaks
-    const capColor = isNight ? '#68799c' : isEve ? '#f0bba5' : '#eef7ff';
-    for (const [px, py] of [
-      [Math.round(W * 0.16), horizonY - 68],
-      [Math.round(W * 0.48), horizonY - 82],
-      [Math.round(W * 0.84), horizonY - 72],
-    ]) {
-      drawPolygonPx(ctx, [[px, py], [px - 14, py + 18], [px + 14, py + 18]], capColor);
-    }
-
-    drawPolygonPx(ctx, [
-      [0, horizonY + 16],
-      [Math.round(W * 0.22), horizonY - 30],
-      [Math.round(W * 0.40), horizonY - 18],
-      [Math.round(W * 0.64), horizonY - 42],
-      [Math.round(W * 0.90), horizonY - 22],
-      [W, horizonY - 12],
-      [W, horizonY + 16],
-    ], peakMid);
-
-    // Alpine Meadow (ลานหญ้า)
-    const meadowTop = isNight ? '#1a3827' : isEve ? '#4d6b30' : '#54a644';
-    const meadowBot = isNight ? '#12291c' : isEve ? '#3b5422' : '#408c34';
-    ctx.fillStyle = meadowTop;
-    ctx.fillRect(0, horizonY + 4, W, groundY - horizonY);
-    ctx.fillStyle = meadowBot;
-    ctx.fillRect(0, groundY - 4, W, H - groundY + 4);
-
-    // Pine Forest (ป่าสน) along ridge
-    const pineSway = Math.round(Math.sin(this.time * (weather.windy ? 4 : 1.5)));
-    const pineDark = isNight ? '#0e241b' : isEve ? '#223d28' : '#265c36';
-    const pineLight = isNight ? '#163628' : isEve ? '#315435' : '#357d47';
-    for (let px = 12; px < W; px += 20) {
-      const treeH = 22 + ((px * 7) % 14);
-      const baseY = horizonY + 10 + ((px * 3) % 8);
-      ctx.fillStyle = '#472f21';
-      ctx.fillRect(px - 1, baseY - 4, 3, 5);
-      for (let tier = 0; tier < 3; tier++) {
-        const w = 13 - tier * 3;
-        const ty = baseY - 4 - tier * 7;
-        drawPolygonPx(ctx, [
-          [px + pineSway, ty - 10],
-          [px - w, ty],
-          [px + w, ty],
-        ], tier % 2 === 0 ? pineDark : pineLight);
-      }
-    }
 
     // Lake, forest, lion, crocodile, hippos & deer
     this.drawMountainWildlife(ctx, W, H, horizonY, groundY, phaseId, weather);
