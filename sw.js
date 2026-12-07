@@ -3,7 +3,7 @@
    - Weather, air-quality (WAQI/AQICN, Air4Thai), geocode & IP APIs: always network (never cached, so data is never stale)
    - Google Fonts: stale-while-revalidate
    Bump CACHE_VERSION whenever you change index.html so installed apps pick up the update. */
-const CACHE_VERSION = 'v3.6';
+const CACHE_VERSION = 'v3.7';
 const SHELL_CACHE = `pwrpg-shell-${CACHE_VERSION}`;
 const FONT_CACHE = `pwrpg-fonts-${CACHE_VERSION}`;
 const SHELL = [
