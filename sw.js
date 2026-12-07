@@ -3,7 +3,7 @@
    - Weather, air-quality (WAQI/AQICN, Air4Thai), geocode & IP APIs: always network (never cached, so data is never stale)
    - Google Fonts: stale-while-revalidate
    Bump CACHE_VERSION whenever you change index.html so installed apps pick up the update. */
-const CACHE_VERSION = 'v3.3';
+const CACHE_VERSION = 'v3.6';
 const SHELL_CACHE = `pwrpg-shell-${CACHE_VERSION}`;
 const FONT_CACHE = `pwrpg-fonts-${CACHE_VERSION}`;
 const SHELL = [
@@ -32,7 +32,10 @@ const SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(SHELL_CACHE)
+      // add files one by one so a single missing file can never block the update
+      .then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {}))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -69,7 +72,22 @@ self.addEventListener('fetch', (event) => {
   // Everything cross-origin (weather / geocode / IP APIs): straight to network
   if (url.origin !== self.location.origin) return;
 
-  // Same-origin app shell
+  // Page itself: network-first, so a new index.html always arrives (falls back to cache when offline)
+  const isPage = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+  if (isPage) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(SHELL_CACHE).then((c) => c.put('./index.html', copy));
+        }
+        return res;
+      }).catch(() => caches.match('./index.html', { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Same-origin app shell (sprites / icons): cache-first
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((hit) => {
       if (hit) return hit;
